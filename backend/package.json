@@ -1,0 +1,23 @@
+{
+  "name": "redacta-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node construir.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1189.0",
+    "@aws-sdk/client-dynamodb": "^3.1189.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/client-sfn": "^3.1189.0",
+    "@aws-sdk/lib-dynamodb": "^3.1189.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

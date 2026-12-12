@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14377d">
+<title>Redacta: qué se rompe cuando el cliente cambia de idea</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 11h9v4H1z' fill='%2314377d'/%3E%3Cpath d='M4 5l9-3 1.3 3.8-9 3z' fill='%23cf2a1b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="cabecera">
+  <h1><svg viewBox="0 0 26 24" aria-hidden="true"><path class="base" d="M1 16h20v7H1z"/><path class="cae" d="M5 8.5 22.5 3l2 6.5L7 15z"/></svg>Redacta</h1>
+  <nav aria-label="Proyecto">
+    <button id="deshacer" type="button" disabled>Deshacer</button>
+    <button id="importar" type="button">Importar cotización</button>
+    <button id="reiniciar" type="button">Abrir ejemplo</button>
+  </nav>
+</header>
+<main>
+  <section class="obra" aria-label="Mapa del proyecto">
+    <form id="pedido">
+      <label for="mensaje">¿Qué pidió el cliente?</label>
+      <div class="fila">
+        <input id="mensaje" autocomplete="off" maxlength="300">
+        <button class="principal">Ver qué se rompe</button>
+      </div>
+    </form>
+    <div id="avisos" role="status"></div>
+    <div id="panel"></div>
+    <div class="suministro">
+      <p>Cada bloque se apoya en lo que necesita. Pulsa uno para corregirlo.</p>
+      <button id="nuevo-modulo" type="button">Agregar módulo</button>
+      <button id="nueva-funcion" type="button">Agregar función</button>
+    </div>
+    <div id="marco"><div id="lienzo"></div></div>
+  </section>
+  <section class="papeles" aria-label="Documentos">
+    <div class="barra">
+      <div id="vistas" role="group" aria-label="Documento visible"></div>
+      <button id="imprimir" type="button">Imprimir</button>
+    </div>
+    <article id="documento"></article>
+    <p id="honestidad"></p>
+  </section>
+</main>
+<footer class="losa">
+  <button id="cliente" type="button"><span>Acuerdo con</span><strong id="cliente-valor"></strong></button>
+  <button id="plazo" type="button"><span>Plazo</span><strong id="plazo-valor"></strong></button>
+  <label class="firma"><input type="checkbox" id="firmado"><span id="firmado-texto">El cliente ya firmó</span></label>
+  <div class="total"><span>Total</span><strong id="total"></strong></div>
+</footer>
+<dialog id="importacion" aria-labelledby="importacion-titulo"></dialog>
+<noscript>Redacta necesita JavaScript para mostrar el mapa.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

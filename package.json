@@ -1,0 +1,17 @@
+{
+  "name": "redacta-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node ejemplos/demo.js",
+    "web": "node web/servidor.js"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  }
+}
