@@ -20,11 +20,11 @@ const GLIFO: Record<Vista, React.ReactNode> = {
   dev: <svg viewBox="0 0 24 24" {...t}><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15" /></svg>,
 }
 
-const VISTAS: { id: Vista; nombre: string }[] = [
-  { id: 'panel', nombre: 'Panel del día' },
-  { id: 'inventario', nombre: 'Inventario y recetas' },
-  { id: 'chat', nombre: 'Chat con el copiloto' },
-  { id: 'dev', nombre: 'Desarrolladores' },
+const VISTAS: { id: Vista; nombre: string; corto: string }[] = [
+  { id: 'panel', nombre: 'Panel del día', corto: 'Hoy' },
+  { id: 'inventario', nombre: 'Inventario y recetas', corto: 'Inventario' },
+  { id: 'chat', nombre: 'Chat con el copiloto', corto: 'Copiloto' },
+  { id: 'dev', nombre: 'Desarrolladores', corto: 'API' },
 ]
 
 export default function App({ usuario, salir }: { usuario?: string; salir?: () => void }) {
@@ -66,9 +66,10 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
       <nav className="lateral">
         <div className="marca"><b>PreB</b><span>copiloto de demanda</span></div>
         {VISTAS.map((v) => (
-          <button key={v.id} className={vista === v.id ? 'activo' : ''} aria-current={vista === v.id ? 'page' : undefined} onClick={() => setVista(v.id)}>
+          <button key={v.id} className={vista === v.id ? 'activo' : ''} onPointerUp={() => window.scrollTo({ top: 0 })} aria-current={vista === v.id ? 'page' : undefined} onClick={() => setVista(v.id)}>
             <span className="glifo" aria-hidden="true">{GLIFO[v.id]}</span>
-            {v.nombre}
+            <span className="nombre-largo">{v.nombre}</span>
+            <span className="nombre-corto" aria-hidden="true">{v.corto}</span>
           </button>
         ))}
         <div className="pie">

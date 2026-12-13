@@ -1,12 +1,18 @@
 # PreB · copiloto de demanda para restaurantes
 
-Proyecto del equipo Coffee para el hackathon "AWS desde Cero" de Código Facilito y AWS (11 al 14 de diciembre de 2026), reto **Copilotos inteligentes**.
+[![CI](https://github.com/romanlabs/hackathon-aws/actions/workflows/ci.yml/badge.svg)](https://github.com/romanlabs/hackathon-aws/actions/workflows/ci.yml)
+![Región AWS](https://img.shields.io/badge/AWS-us--east--2-orange)
+![Python](https://img.shields.io/badge/Python-3.13-blue)
+![React](https://img.shields.io/badge/React-19-61dafb)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.0-green)
+
+Proyecto del equipo **Coffee** para el hackathon "AWS desde Cero" de Código Facilito y AWS (11 al 14 de diciembre de 2026), reto **Copilotos inteligentes**.
 
 **Demo en línea:** https://main.d2nng3y4qx2dan.amplifyapp.com
 
 PreB le dice al dueño de un restaurante pequeño, cada noche, **qué comprar, cuánto preparar y qué promocionar mañana**. Así compra lo justo y bota menos comida.
 
-- **Pronóstico de demanda:** un modelo XGBoost entrenado en Amazon SageMaker predice cuántas porciones de cada plato se van a vender.
+- **Pronóstico de demanda:** un modelo XGBoost entrenado en Amazon SageMaker predice cuántas porciones de cada plato se van a vender (MAE de validación: 4,07 porciones sobre datos simulados).
 - **Plan del día:** el código lo calcula con `pronóstico × receta − inventario`. Las cantidades nunca las inventa la IA.
 - **Redacción:** Amazon Bedrock (Nova Lite) escribe las recomendaciones y responde el chat en español sencillo. Si escribe un número que no está en el plan, el texto se descarta y se usa la plantilla.
 - **Simulador "¿Y si…?":** lluvia, festivo y quincena recalculan el plan en vivo.
@@ -27,9 +33,58 @@ PreB le dice al dueño de un restaurante pequeño, cada noche, **qué comprar, c
 | Amazon Bedrock | Redacta acciones y chat; los números se validan contra el plan |
 | Amazon Cognito | Usuarios del portal (opcional) |
 
+Detalle en [docs/arquitectura.md](docs/arquitectura.md).
+
+## Inicio rápido
+
+Portal en modo demo (no necesita AWS):
+
+```bash
+cd portal
+npm ci
+npm run dev
+```
+
+Pruebas del backend (tampoco necesitan AWS):
+
+```bash
+python backend/tests/test_plan.py
+python backend/tests/test_app.py
+```
+
+Con `make` (o `scripts/tareas.sh`): `make test`, `make build`, `make deploy`. Ver [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Para conectar el portal a la API real, copia `portal/.env.example` a `portal/.env.local` y llena los valores. Pasos de despliegue en [docs/despliegue.md](docs/despliegue.md).
+
 ## Estructura
 
-- `portal/`: portal web. Sin `VITE_API_URL` funciona en modo demo y calcula el plan en el navegador.
-- `backend/`: plantilla SAM, Lambda y pruebas. Ver [backend/README.md](backend/README.md).
-- `backend/ml/entrenar.py`: genera el historial, entrena en SageMaker y carga las predicciones.
-- `docs/datos.md`: esquema de tablas y contrato de datos.
+```text
+.
+├── .github/              CI, plantillas de PR e issues
+├── amplify.yml           Compilación del portal en Amplify (appRoot: portal)
+├── backend/
+│   ├── src/preb/         Lambda: app.py (rutas), plan.py (cálculo), datos.py, redactar.py
+│   ├── ml/entrenar.py    Datos simulados, entrenamiento en SageMaker y Batch Transform
+│   ├── scripts/          cargar_demo.py (restaurante demo en DynamoDB)
+│   ├── seed/demo.json    Platos, recetas e inventario de la demo
+│   ├── tests/            Pruebas sin AWS
+│   └── template.yaml     Infraestructura (AWS SAM)
+├── docs/                 Arquitectura, API, modelo, despliegue, seguridad y ADR
+├── portal/               React + Vite + TypeScript
+│   └── src/              views/, lib/ (api.ts, plan.ts), data/ (demo)
+├── scripts/              tareas.sh: pruebas, build y despliegue
+├── CHANGELOG.md · CONTRIBUTING.md · SECURITY.md
+└── Makefile
+```
+
+## Documentación
+
+[Índice de docs](docs/README.md) · [API](docs/api.md) · [Modelo](docs/modelo.md) · [Datos](docs/datos.md) · [Despliegue](docs/despliegue.md) · [Seguridad](docs/seguridad.md)
+
+## API
+
+Base `https://ybkubiroqk.execute-api.us-east-2.amazonaws.com/v1` (requiere el encabezado `x-api-key`). Rutas: `/forecast`, `/recommendations`, `/chat`, `/inventory`, `/dishes` y `/sales`. Ver [docs/api.md](docs/api.md).
+
+## Equipo
+
+Equipo **Coffee**: Román y Sergio.
