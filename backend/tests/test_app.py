@@ -96,6 +96,33 @@ def test_chat_usa_bedrock():
     assert llamar("POST", "/chat", cuerpo={"message": ""})[0] == 400
 
 
+def test_entradas_raras_no_revientan():
+    assert llamar("PUT", "/inventory", cuerpo={"items": [{"id": "pollo", "stock": float("inf"), "vence_en_dias": 1}]})[0] == 400
+    assert llamar("PUT", "/inventory", cuerpo={"items": [{"id": "pollo", "stock": True, "vence_en_dias": 1}]})[0] == 400
+    assert llamar("POST", "/sales", cuerpo={"items": [{"plato_id": "pollo-asado", "unidades": 3}]})[0] == 400  # sin date
+    assert llamar("POST", "/sales", cuerpo={"date": "2026-12-13", "items": [{"plato_id": "a", "unidades": True}]})[0] == 400
+    bedrock.respuestas = ["ok"]
+    assert llamar("POST", "/chat", cuerpo={"message": "hola", "scenario": "raro", "history": ["x", None, 3, {"rol": "copiloto"}]})[0] == 200
+
+
+def test_chat_si_bedrock_falla_da_503():
+    def falla(**_):
+        raise RuntimeError("sin cuota")
+    original, bedrock.converse = bedrock.converse, falla
+    try:
+        assert llamar("POST", "/chat", cuerpo={"message": "hola"})[0] == 503
+    finally:
+        bedrock.converse = original
+
+
+def test_validacion_de_numeros_acepta_porcentajes_y_rechaza_inventados():
+    o = [{"ref": "x", "que": "Compra pollo", "cuanto": "8 kg · $112.000", "por_que": "Con lluvia +5% necesitas 7,5 kg."}]
+    bien = [{"ref": "x", "que": "Compra pollo", "por_que": "Sube 5% por lluvia: necesitas 7.5 kg."}]
+    assert redactar._valida(o, bien)
+    assert not redactar._valida(o, [{**bien[0], "por_que": "Sube 6% por lluvia."}])
+    assert not redactar._valida(o, [{**bien[0], "por_que": ""}])
+
+
 def test_ruta_inexistente_y_options():
     assert llamar("GET", "/nada")[0] == 404
     assert llamar("OPTIONS", "/forecast")[0] == 204

@@ -27,10 +27,12 @@ export function aISO(f: Date): string {
   return `${f.getFullYear()}-${p(f.getMonth() + 1)}-${p(f.getDate())}`
 }
 
+// "Mañana" siempre en hora de Colombia (UTC-5, sin horario de verano), sin importar la zona del navegador.
 export function manana(hoy = new Date()): string {
-  const f = new Date(hoy)
-  f.setDate(f.getDate() + 1)
-  return aISO(f)
+  const c = new Date(hoy.getTime() - 5 * 3600 * 1000)
+  c.setUTCDate(c.getUTCDate() + 1)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${c.getUTCFullYear()}-${p(c.getUTCMonth() + 1)}-${p(c.getUTCDate())}`
 }
 
 export function fechaLarga(fecha: string): string {
@@ -50,7 +52,7 @@ export function escenarioPorDefecto(fecha: string): Escenario {
 
 function pct(f: number): string {
   const v = Math.round((f - 1) * 100)
-  return `${v > 0 ? '+' : '−'}${Math.abs(v)}%`
+  return `${v >= 0 ? '+' : '−'}${Math.abs(v)}%`
 }
 
 export function pronosticar(platos: Plato[], esc: Escenario): Pronostico[] {
@@ -85,11 +87,16 @@ export function pronosticar(platos: Plato[], esc: Escenario): Pronostico[] {
   })
 }
 
+export function porciones(n: number): string {
+  return `${n} ${n === 1 ? 'porción' : 'porciones'}`
+}
+
 export function cantidad(valor: number, unidad: Ingrediente['unidad']): string {
   const n = (x: number, dec = 1) =>
     x.toLocaleString('es-CO', { maximumFractionDigits: dec, minimumFractionDigits: 0 })
-  if (unidad === 'g') return valor >= 1000 ? `${n(valor / 1000)} kg` : `${n(valor, 0)} g`
-  if (unidad === 'ml') return valor >= 1000 ? `${n(valor / 1000)} L` : `${n(valor, 0)} ml`
+  const grande = Math.round(valor) >= 1000 // 999,6 g se muestra como 1 kg, no como "1.000 g"
+  if (unidad === 'g') return grande ? `${n(valor / 1000)} kg` : `${n(valor, 0)} g`
+  if (unidad === 'ml') return grande ? `${n(valor / 1000)} L` : `${n(valor, 0)} ml`
   const u = Math.ceil(valor)
   return `${u} ${u === 1 ? 'unidad' : 'unidades'}`
 }
@@ -132,13 +139,14 @@ export function calcularPlan(platos: Plato[], ingredientes: Ingrediente[], esc: 
     const nec = necesidad.get(ing.id) ?? 0
     const falta = nec * MARGEN - ing.stock
     if (falta > 0) {
-      const comprar = Math.ceil(falta / ing.compra_minima) * ing.compra_minima
+      const paso = ing.compra_minima > 0 ? ing.compra_minima : 1
+      const comprar = Math.ceil(falta / paso) * paso
       compras.push({ ingrediente_id: ing.id, necesita: nec, tiene: ing.stock, comprar, costo: costoDe(ing, comprar) })
     } else if (ing.vence_en_dias <= 2 && ing.stock - nec > 0) {
       const sobra = ing.stock - nec
       // Plato que más aprovecha el ingrediente por porción
       const candidatos = platos
-        .filter((p) => p.receta.some((l) => l.ingrediente_id === ing.id))
+        .filter((p) => cantPor(p, ing.id) > 0)
         .sort((a, b) => cantPor(b, ing.id) - cantPor(a, ing.id))
       // Solo vale la pena promocionar si alcanza para al menos 3 porciones extra
       if (candidatos[0] && sobra / cantPor(candidatos[0], ing.id) >= 3) {
@@ -168,12 +176,12 @@ export function calcularPlan(platos: Plato[], ingredientes: Ingrediente[], esc: 
   const promoAcc: Accion[] = sobrantes.slice(0, 2).map((s) => {
     const ing = ingPorId.get(s.ingrediente_id)!
     const plato = s.plato_sugerido ? platoPorId.get(s.plato_sugerido)! : null
-    const porciones = plato ? Math.floor(s.sobra / cantPor(plato, ing.id)) : 0
-    const vence = s.vence_en_dias <= 1 ? 'se daña mañana' : `se daña en ${s.vence_en_dias} días`
+    const porcionesExtra = plato ? Math.floor(s.sobra / cantPor(plato, ing.id)) : 0
+    const vence = s.vence_en_dias <= 0 ? 'se daña hoy' : s.vence_en_dias === 1 ? 'se daña mañana' : `se daña en ${s.vence_en_dias} días`
     return {
       tipo: 'promocionar', ref: plato?.id ?? ing.id,
       que: plato ? `Ofrece ${plato.nombre.toLowerCase()} como plato del día` : `Aprovecha ${ing.nombre.toLowerCase()}`,
-      cuanto: plato ? `${porciones} porciones extra` : cantidad(s.sobra, ing.unidad),
+      cuanto: plato ? `${porcionesExtra} ${porcionesExtra === 1 ? 'porción extra' : 'porciones extra'}` : cantidad(s.sobra, ing.unidad),
       por_que: `Te sobran ${cantidad(s.sobra, ing.unidad)} de ${ing.nombre.toLowerCase()} y ${vence}.`,
     }
   })
@@ -188,7 +196,7 @@ export function calcularPlan(platos: Plato[], ingredientes: Ingrediente[], esc: 
     prepAcc.push({
       tipo: 'preparar', ref: plato.id,
       que: `Prepara más ${plato.nombre.toLowerCase()}`,
-      cuanto: `${subida.p.unidades} porciones`,
+      cuanto: porciones(subida.p.unidades),
       por_que: `Un ${dia} normal se venden ${subida.p.normal}; ${subida.p.motivos.filter((m) => !m.startsWith(dia)).join(', ')}.`,
     })
   }
@@ -198,7 +206,7 @@ export function calcularPlan(platos: Plato[], ingredientes: Ingrediente[], esc: 
     prepAcc.push({
       tipo: 'alerta', ref: plato.id,
       que: `Prepara menos ${plato.nombre.toLowerCase()}`,
-      cuanto: `${bajada.p.unidades} porciones`,
+      cuanto: porciones(bajada.p.unidades),
       por_que: `Un ${dia} normal se venden ${bajada.p.normal}; ${bajada.p.motivos.filter((m) => !m.startsWith(dia)).join(', ')}.`,
     })
   }

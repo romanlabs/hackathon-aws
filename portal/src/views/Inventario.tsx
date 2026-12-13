@@ -49,9 +49,9 @@ export default function Inventario({ platos, inventario, plan, guardar }: Props)
           <h1>Inventario y recetas</h1>
           <p>Actualiza lo que tienes al cerrar el día. El plan de mañana se recalcula al guardar.</p>
         </div>
-        <div className="fila">
+        <div className="fila" role="status" aria-live="polite">
           {estado === 'guardado' && !cambiado && <span className="chip verde">Guardado</span>}
-          {estado && !['guardando', 'guardado'].includes(estado) && <span className="chip rojo">{estado}</span>}
+          {estado && !['guardando', 'guardado'].includes(estado) && <span className="chip rojo">No se pudo guardar: {estado}</span>}
           <button className="boton secundario" disabled={!cambiado} onClick={() => setItems(inventario)}>Descartar</button>
           <button className="boton" disabled={!cambiado || estado === 'guardando'} onClick={onGuardar}>
             {estado === 'guardando' ? 'Guardando…' : 'Guardar inventario'}
@@ -62,7 +62,10 @@ export default function Inventario({ platos, inventario, plan, guardar }: Props)
       <div className="rejilla dos">
         <section className="tarjeta">
           <h2>Ingredientes</h2>
-          <table className="mt">
+          {items.length === 0 ? (
+            <div className="vacio"><b>Tu inventario está vacío</b>Agrega ingredientes para que PreB calcule qué comprar.</div>
+          ) : (
+          <table className="mt apilada">
             <thead>
               <tr><th>Ingrediente</th><th className="der">Tienes</th><th className="der">Vence en (días)</th><th>Mañana</th></tr>
             </thead>
@@ -73,22 +76,24 @@ export default function Inventario({ platos, inventario, plan, guardar }: Props)
                 return (
                   <tr key={i.id}>
                     <td>{i.nombre}<div className="motivos">{pesos(i.costo)} por {nombreUnidad(i.unidad) === 'und' ? 'unidad' : nombreUnidad(i.unidad)}</div></td>
-                    <td className="der">
+                    <td className="der" data-label="Tienes">
+                      <span className="fila" style={{ gap: 8, flexWrap: 'nowrap' }}>
                       <input className="celda num" inputMode="decimal" aria-label={`Stock de ${i.nombre}`}
                         key={`${i.id}-${i.stock}`}
                         defaultValue={String(+(i.stock / factor(i.unidad)).toFixed(2)).replace('.', ',')}
                         onBlur={(e) => editar(i.id, 'stock', e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />{' '}
+                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
                       <span className="peq suave">{nombreUnidad(i.unidad)}</span>
+                      </span>
                     </td>
-                    <td className="der">
+                    <td className="der" data-label="Vence en (días)">
                       <input className="celda num" inputMode="numeric" aria-label={`Días de vida de ${i.nombre}`}
                         key={`${i.id}-v${i.vence_en_dias}`}
-                        defaultValue={i.vence_en_dias} style={{ width: 60 }}
+                        defaultValue={i.vence_en_dias} style={{ width: 64 }}
                         onBlur={(e) => editar(i.id, 'vence_en_dias', e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
                     </td>
-                    <td>
+                    <td data-label="Mañana">
                       {c && <span className="chip naranja">comprar {cantidad(c.comprar, i.unidad)}</span>}
                       {s && <span className="chip rojo">sobra {cantidad(s.sobra, i.unidad)}</span>}
                       {!c && !s && <span className="chip verde">alcanza</span>}
@@ -98,42 +103,54 @@ export default function Inventario({ platos, inventario, plan, guardar }: Props)
               })}
             </tbody>
           </table>
+          )}
         </section>
 
         <section className="tarjeta">
           <h2>Recetas</h2>
           <p className="peq suave">PreB solo necesita la cantidad por porción, no la preparación.</p>
-          <table>
-            <tbody>
-              {platos.map((p) => (
-                <Fragment key={p.id}>
-                  <tr style={{ cursor: 'pointer' }} onClick={() => setAbierto(abierto === p.id ? null : p.id)}>
-                    <td>{abierto === p.id ? '▾' : '▸'} {p.nombre}<div className="motivos">{p.categoria}</div></td>
-                    <td className="der num">{pesos(p.precio)}</td>
-                  </tr>
-                  {abierto === p.id && (
+          {platos.length === 0 ? (
+            <div className="vacio"><b>Aún no hay platos</b>Cuando cargues tus recetas aparecerán aquí.</div>
+          ) : (
+            <table>
+              <tbody>
+                {platos.map((p) => (
+                  <Fragment key={p.id}>
                     <tr>
                       <td colSpan={2}>
-                        <table>
-                          <tbody>
-                            {p.receta.map((l) => {
-                              const i = ingPorId.get(l.ingrediente_id)
-                              return (
-                                <tr key={l.ingrediente_id}>
-                                  <td className="peq">{i?.nombre ?? l.ingrediente_id}</td>
-                                  <td className="der peq num">{i ? (i.unidad === 'und' ? `${String(l.cantidad).replace('.', ',')} und` : cantidad(l.cantidad, i.unidad)) : l.cantidad}</td>
-                                </tr>
-                              )
-                            })}
-                          </tbody>
-                        </table>
+                        <button className="fila-receta" aria-expanded={abierto === p.id}
+                          onClick={() => setAbierto(abierto === p.id ? null : p.id)}>
+                          <span><span style={{ fontWeight: 500 }}>{p.nombre}</span><span className="motivos" style={{ display: 'block' }}>{p.categoria} · {pesos(p.precio)}</span></span>
+                          <span className="chevron" aria-hidden="true" />
+                        </button>
                       </td>
                     </tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
+                    {abierto === p.id && (
+                      <tr>
+                        <td colSpan={2} style={{ paddingBottom: 0 }}>
+                          <div className="subtabla">
+                            <table>
+                              <tbody>
+                                {p.receta.map((l) => {
+                                  const i = ingPorId.get(l.ingrediente_id)
+                                  return (
+                                    <tr key={l.ingrediente_id}>
+                                      <td className="peq">{i?.nombre ?? l.ingrediente_id}</td>
+                                      <td className="der peq num">{i ? (i.unidad === 'und' ? `${String(l.cantidad).replace('.', ',')} und` : cantidad(l.cantidad, i.unidad)) : l.cantidad}</td>
+                                    </tr>
+                                  )
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          )}
         </section>
       </div>
     </>

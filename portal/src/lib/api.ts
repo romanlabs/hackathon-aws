@@ -1,7 +1,7 @@
 // Cliente de la API de PreB. Si no hay VITE_API_URL, el portal funciona en modo demo:
 // calcula el plan en el navegador con los datos simulados, con la misma lógica que el backend.
 import { INGREDIENTES, PLATOS } from '../data/demo'
-import { cantidad, calcularPlan, fechaLarga, pesos } from './plan'
+import { cantidad, calcularPlan, fechaLarga, pesos, porciones } from './plan'
 import type { Escenario, Ingrediente, MensajeChat, Plan, Plato } from './types'
 
 const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
@@ -11,13 +11,31 @@ export const MODO: 'api' | 'demo' = URL_API ? 'api' : 'demo'
 export const API_URL = URL_API ?? 'https://<id>.execute-api.us-east-2.amazonaws.com/v1'
 export const API_KEY = CLAVE ?? ''
 
+const TIEMPO_MAX_MS = 25000
+
 async function llamar<T>(ruta: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(`${URL_API}${ruta}`, {
-    ...init,
-    headers: { 'content-type': 'application/json', 'x-api-key': CLAVE ?? '', ...(init?.headers ?? {}) },
-  })
-  if (!r.ok) throw new Error(`La API respondió ${r.status}: ${await r.text()}`)
-  return r.json() as Promise<T>
+  const control = new AbortController()
+  const reloj = setTimeout(() => control.abort(), TIEMPO_MAX_MS)
+  try {
+    const r = await fetch(`${URL_API}${ruta}`, {
+      ...init,
+      signal: control.signal,
+      headers: { 'content-type': 'application/json', 'x-api-key': CLAVE ?? '', ...(init?.headers ?? {}) },
+    })
+    if (!r.ok) {
+      const texto = await r.text()
+      let detalle = texto
+      try { detalle = (JSON.parse(texto) as { error?: string; message?: string }).error ?? (JSON.parse(texto) as { message?: string }).message ?? texto } catch { /* no era JSON */ }
+      throw new Error(`La API respondió ${r.status}: ${detalle.slice(0, 300)}`)
+    }
+    return (await r.json()) as T
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new Error('La API tardó demasiado en responder. Intenta de nuevo.')
+    if (e instanceof TypeError) throw new Error('No se pudo conectar con la API. Revisa tu conexión.')
+    throw e
+  } finally {
+    clearTimeout(reloj)
+  }
 }
 
 function qs(e: Escenario): string {
@@ -46,9 +64,12 @@ export async function guardarInventario(items: Ingrediente[]): Promise<void> {
     inventarioDemo = items.map((i) => ({ ...i }))
     return
   }
+  const limpio = (n: number) => (Number.isFinite(n) && n >= 0 ? n : 0)
   await llamar('/inventory', {
     method: 'PUT',
-    body: JSON.stringify({ items: items.map(({ id, stock, vence_en_dias }) => ({ id, stock, vence_en_dias })) }),
+    body: JSON.stringify({
+      items: items.map(({ id, stock, vence_en_dias }) => ({ id, stock: limpio(stock), vence_en_dias: limpio(vence_en_dias) })),
+    }),
   })
 }
 
@@ -60,11 +81,17 @@ export async function obtenerPlan(esc: Escenario, platos: Plato[], inv: Ingredie
 export async function preguntar(historial: MensajeChat[], esc: Escenario, plan: Plan,
   platos: Plato[], inv: Ingrediente[]): Promise<string> {
   if (MODO === 'api') {
-    const r = await llamar<{ answer: string }>('/chat', {
-      method: 'POST',
-      body: JSON.stringify({ message: historial[historial.length - 1].texto, history: historial.slice(-6), scenario: esc }),
-    })
-    return r.answer
+    try {
+      const r = await llamar<{ answer: string }>('/chat', {
+        method: 'POST',
+        body: JSON.stringify({ message: historial[historial.length - 1].texto, history: historial.slice(-7), scenario: esc }),
+      })
+      if (typeof r.answer === 'string' && r.answer.trim()) return r.answer
+    } catch (e) {
+      // Si Bedrock no responde, se contesta con los números del plan que ya tenemos.
+      return `${respuestaDemo(historial[historial.length - 1].texto, plan, platos, inv)}\n\n(El asistente de IA no respondió; esta respuesta sale directo del plan. ${(e as Error).message})`
+    }
+    return respuestaDemo(historial[historial.length - 1].texto, plan, platos, inv)
   }
   return respuestaDemo(historial[historial.length - 1].texto, plan, platos, inv)
 }
@@ -74,9 +101,15 @@ function normalizar(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
 
+// Palabra completa (con plural simple): evita que "sal" coincida con "salida".
+function tienePalabra(q: string, palabra: string): boolean {
+  const p = palabra.replace(/[^a-z0-9]/g, '')
+  return p.length > 0 && new RegExp(`\\b${p}(s|es)?\\b`).test(q)
+}
+
 function respuestaDemo(pregunta: string, plan: Plan, platos: Plato[], inv: Ingrediente[]): string {
   const q = normalizar(pregunta)
-  const ing = inv.find((i) => q.includes(normalizar(i.nombre).split(' ')[0]) || q.includes(i.id))
+  const ing = inv.find((i) => tienePalabra(q, normalizar(i.nombre).split(' ')[0]) || tienePalabra(q, normalizar(i.id)))
   const dia = fechaLarga(plan.escenario.fecha)
 
   if (ing) {
@@ -99,7 +132,7 @@ function respuestaDemo(pregunta: string, plan: Plan, platos: Plato[], inv: Ingre
       return `${cantidad(c.comprar, i.unidad)} de ${i.nombre.toLowerCase()}`
     }).join(', ')}. Total aproximado: ${pesos(plan.totales.costo_compras)}.`
   }
-  if (q.includes('sobr') || q.includes('dan') || q.includes('venc') || q.includes('promo')) {
+  if (q.includes('sobr') || /\bdan/.test(q) || q.includes('venc') || q.includes('promo')) {
     if (!plan.sobrantes.length) return `No hay ingredientes a punto de dañarse que sobren para el ${dia}.`
     return plan.sobrantes.map((s) => {
       const i = inv.find((x) => x.id === s.ingrediente_id)!
@@ -107,16 +140,16 @@ function respuestaDemo(pregunta: string, plan: Plan, platos: Plato[], inv: Ingre
       return `Sobran ${cantidad(s.sobra, i.unidad)} de ${i.nombre.toLowerCase()}${p ? `: promociona ${p.nombre.toLowerCase()}` : ''}.`
     }).join(' ')
   }
-  const plato = platos.find((p) => q.includes(normalizar(p.nombre).split(' ')[0]))
+  const plato = platos.find((p) => tienePalabra(q, normalizar(p.nombre).split(' ')[0]))
   if (plato || q.includes('prepar') || q.includes('cuant')) {
     const lista = plato ? plan.pronostico.filter((p) => p.plato_id === plato.id) : [...plan.pronostico].sort((a, b) => b.unidades - a.unidades).slice(0, 5)
     return `Para el ${dia}: ${lista.map((p) => {
       const pl = platos.find((x) => x.id === p.plato_id)!
-      return `${pl.nombre.toLowerCase()} ${p.unidades} porciones (entre ${p.minimo} y ${p.maximo})`
+      return `${pl.nombre.toLowerCase()} ${porciones(p.unidades)} (entre ${p.minimo} y ${p.maximo})`
     }).join('; ')}.`
   }
   if (q.includes('llu') || q.includes('festiv') || q.includes('quincen')) {
     return 'Usa los interruptores de "¿Y si…?" en el Panel del día: el plan se recalcula al instante con lluvia, festivo o quincena.'
   }
-  return `Puedo responder sobre compras, sobrantes, cuánto preparar o un ingrediente (por ejemplo: "¿qué hago con el pollo?"). Mañana, ${dia}, se esperan ${plan.totales.porciones} porciones.`
+  return `Puedo responder sobre compras, sobrantes, cuánto preparar o un ingrediente (por ejemplo: "¿qué hago con el pollo?"). Para el ${dia} se esperan ${porciones(plan.totales.porciones)}.`
 }

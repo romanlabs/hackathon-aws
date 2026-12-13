@@ -18,6 +18,10 @@ const PLANES = [
 
 export default function Desarrolladores() {
   const [ver, setVer] = useState(false)
+  const [copiado, setCopiado] = useState(false)
+  const copiar = () => {
+    navigator.clipboard.writeText(API_KEY).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1800) }).catch(() => {})
+  }
   const clave = API_KEY || 'TU_CLAVE_DE_API'
   const oculta = API_KEY ? API_KEY.slice(0, 4) + '•'.repeat(16) + API_KEY.slice(-4) : 'sin clave (modo demo)'
   const fecha = manana()
@@ -44,7 +48,7 @@ for accion in r.json()["acciones"]:
           <h1>Desarrolladores</h1>
           <p>Agrega el pronóstico de PreB a tu POS, app de domicilios o bot de WhatsApp.</p>
         </div>
-        <a className="boton secundario" href="/openapi.yaml" download style={{ textDecoration: 'none' }}>Descargar OpenAPI</a>
+        <a className="boton secundario" href="/openapi.yaml" download>Descargar OpenAPI</a>
       </div>
 
       <div className="rejilla dos">
@@ -53,11 +57,11 @@ for accion in r.json()["acciones"]:
           <div className="fila mt">
             <span className="clave">{ver && API_KEY ? API_KEY : oculta}</span>
             {API_KEY && <button className="boton secundario" onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : 'Mostrar'}</button>}
-            {API_KEY && <button className="boton secundario" onClick={() => navigator.clipboard.writeText(API_KEY)}>Copiar</button>}
+            {API_KEY && <button className="boton secundario" onClick={copiar}>{copiado ? 'Copiada' : 'Copiar'}</button>}
           </div>
           <p className="peq suave">Va en el encabezado <code>x-api-key</code> de cada solicitud. Base: <code>{API_URL}</code>{MODO === 'demo' && ' (aún sin desplegar)'}</p>
-          <h3 className="mt">Endpoints</h3>
-          <table>
+          <h3 className="mt" style={{ marginTop: 24 }}>Endpoints</h3>
+          <table className="apilada">
             <tbody>
               {ENDPOINTS.map(([m, r, d]) => (
                 <tr key={r}><td><span className="chip">{m}</span></td><td><code>{r}</code></td><td className="peq suave">{d}</td></tr>
@@ -80,14 +84,14 @@ for accion in r.json()["acciones"]:
         </section>
       </div>
 
-      <section className="tarjeta mt">
+      <section className="tarjeta mt seccion-ejemplos">
         <h2>Ejemplos</h2>
-        <h3 className="mt">curl</h3>
-        <pre className="codigo"><code>{curl}</code></pre>
-        <h3 className="mt">JavaScript</h3>
-        <pre className="codigo"><code>{js}</code></pre>
-        <h3 className="mt">Python</h3>
-        <pre className="codigo"><code>{py}</code></pre>
+        <h3>curl</h3>
+        <pre className="codigo" tabIndex={0}><code>{curl}</code></pre>
+        <h3>JavaScript</h3>
+        <pre className="codigo" tabIndex={0}><code>{js}</code></pre>
+        <h3>Python</h3>
+        <pre className="codigo" tabIndex={0}><code>{py}</code></pre>
       </section>
     </>
   )

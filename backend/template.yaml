@@ -116,10 +116,16 @@ Resources:
           CORS_ORIGEN: !Ref OrigenPortal
       Policies:
         - DynamoDBReadPolicy: { TableName: !Ref TablaPlatos }
-        - DynamoDBCrudPolicy: { TableName: !Ref TablaInventario }
+        - DynamoDBReadPolicy: { TableName: !Ref TablaInventario }
         - DynamoDBReadPolicy: { TableName: !Ref TablaPredicciones }
-        - DynamoDBCrudPolicy: { TableName: !Ref TablaVentas }
         - DynamoDBReadPolicy: { TableName: !Ref TablaClientes }
+        - Statement:  # escritura mínima: actualizar inventario y guardar ventas (sin borrar)
+            - Effect: Allow
+              Action: [dynamodb:UpdateItem]
+              Resource: !GetAtt TablaInventario.Arn
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:BatchWriteItem]
+              Resource: !GetAtt TablaVentas.Arn
         - Statement:
             - Effect: Allow
               Action: [bedrock:InvokeModel]

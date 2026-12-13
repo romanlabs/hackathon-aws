@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from datetime import datetime, timedelta, timezone
@@ -35,15 +36,19 @@ def respuesta(estado: int, cuerpo) -> dict:
     }
 
 
-def _bool(v: str | None, defecto: bool) -> bool:
+def _bool(v, defecto: bool) -> bool:
     if v is None or v == "":
         return defecto
-    return v.lower() in ("1", "true", "si", "sí", "yes")
+    return str(v).strip().lower() in ("1", "true", "si", "sí", "yes")
+
+
+def _numero(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
 
 
 def _escenario(q: dict) -> dict:
     fecha = q.get("date") or (datetime.now(COLOMBIA).date() + timedelta(days=1)).isoformat()
-    if not _FECHA.match(fecha):
+    if not isinstance(fecha, str) or not _FECHA.match(fecha):
         raise ErrorCliente(400, "date debe tener el formato AAAA-MM-DD")
     try:
         datetime.strptime(fecha, "%Y-%m-%d")
@@ -84,6 +89,8 @@ def _plan(rest: str, esc: dict, redactar: bool) -> dict:
         else:
             plan = redactar_acciones(plan)
             if plan["redactado_por"] == "bedrock":
+                if len(_cache_redaccion) >= 200:
+                    _cache_redaccion.clear()
                 _cache_redaccion[clave] = plan["acciones"]
     return plan
 
@@ -116,10 +123,11 @@ def manejar(evento: dict, _contexto=None) -> dict:
             items = _cuerpo(evento).get("items")
             if not isinstance(items, list) or not items:
                 raise ErrorCliente(400, "Envía items: [{id, stock, vence_en_dias}]")
+            if len(items) > 200:
+                raise ErrorCliente(400, "Máximo 200 items por solicitud")
             for it in items:
-                if not (isinstance(it, dict) and isinstance(it.get("id"), str)
-                        and isinstance(it.get("stock"), (int, float)) and it["stock"] >= 0
-                        and isinstance(it.get("vence_en_dias"), (int, float)) and it["vence_en_dias"] >= 0):
+                if not (isinstance(it, dict) and isinstance(it.get("id"), str) and it["id"]
+                        and _numero(it.get("stock")) and _numero(it.get("vence_en_dias"))):
                     raise ErrorCliente(400, "Cada item necesita id, stock >= 0 y vence_en_dias >= 0")
             try:
                 datos.actualizar_inventario(rest, items)
@@ -129,11 +137,14 @@ def manejar(evento: dict, _contexto=None) -> dict:
 
         if recurso == "/sales" and metodo == "POST":
             c = _cuerpo(evento)
+            if not c.get("date"):
+                raise ErrorCliente(400, "Envía date (AAAA-MM-DD): las ventas se guardan en un día concreto")
             esc = _escenario({"date": c.get("date")})
             items = c.get("items")
-            if not isinstance(items, list) or not all(
-                    isinstance(i, dict) and isinstance(i.get("plato_id"), str)
-                    and isinstance(i.get("unidades"), int) and i["unidades"] >= 0 for i in items):
+            if not isinstance(items, list) or not items or len(items) > 200 or not all(
+                    isinstance(i, dict) and isinstance(i.get("plato_id"), str) and i["plato_id"]
+                    and isinstance(i.get("unidades"), int) and not isinstance(i["unidades"], bool)
+                    and 0 <= i["unidades"] <= 100000 for i in items):
                 raise ErrorCliente(400, "Envía date y items: [{plato_id, unidades}]")
             return respuesta(201, {"guardadas": datos.guardar_ventas(rest, esc["fecha"], items)})
 
@@ -144,7 +155,7 @@ def manejar(evento: dict, _contexto=None) -> dict:
             pregunta = c.get("message")
             if not isinstance(pregunta, str) or not pregunta.strip():
                 raise ErrorCliente(400, "Envía message con la pregunta")
-            esc_in = c.get("scenario") or {}
+            esc_in = c.get("scenario") if isinstance(c.get("scenario"), dict) else {}
             esc = _escenario({"date": esc_in.get("fecha"), **{k: str(esc_in[k]).lower()
                                                                for k in ("lluvia", "festivo", "quincena") if k in esc_in}})
             plan = _plan(rest, esc, redactar=False)
@@ -159,7 +170,14 @@ def manejar(evento: dict, _contexto=None) -> dict:
                 "inventario": [{k: i[k] for k in ("id", "nombre", "unidad", "stock", "vence_en_dias")} for i in inv],
             }
             historial = c.get("history") if isinstance(c.get("history"), list) else []
-            return respuesta(200, {"answer": responder_chat(pregunta, historial, contexto)})
+            try:
+                respuesta_chat = responder_chat(pregunta, historial, contexto)
+            except Exception as e:  # noqa: BLE001 - Bedrock caído, sin permiso o con límite de uso
+                print(f"ERROR Bedrock chat: {e!r}")
+                raise ErrorCliente(503, "El asistente no está disponible ahora. Intenta de nuevo en un momento.") from None
+            if not respuesta_chat:
+                raise ErrorCliente(503, "El asistente no pudo responder. Intenta con otra pregunta.")
+            return respuesta(200, {"answer": respuesta_chat})
 
         return respuesta(404, {"error": f"No existe {metodo} {recurso}"})
     except ErrorCliente as e:

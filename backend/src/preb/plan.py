@@ -36,8 +36,8 @@ def escenario_por_defecto(fecha: str) -> dict:
 
 
 def _pct(f: float) -> str:
-    v = round((f - 1) * 100)
-    return f"{'+' if v > 0 else '−'}{abs(v)}%"
+    v = _round((f - 1) * 100)
+    return f"{'+' if v >= 0 else '−'}{abs(v)}%"
 
 
 def _round(x: float) -> int:
@@ -57,7 +57,7 @@ def pronosticar(platos: list[dict], esc: dict, base_modelo: dict[str, float] | N
     for p in platos:
         motivos: list[str] = []
         if base_modelo and p["id"] in base_modelo:
-            normal = float(base_modelo[p["id"]])
+            normal = max(0.0, float(base_modelo[p["id"]]))
             motivos.append("modelo SageMaker")
         else:
             normal = p["base"] * FACTOR_DIA[dia]
@@ -85,6 +85,10 @@ def pronosticar(platos: list[dict], esc: dict, base_modelo: dict[str, float] | N
     return salida
 
 
+def porciones(n: int) -> str:
+    return f"{n} {'porción' if n == 1 else 'porciones'}"
+
+
 def cantidad(valor: float, unidad: str) -> str:
     def n(x: float, dec: int = 1) -> str:
         # Como Intl de JavaScript: redondeo hacia arriba sobre el decimal más corto (13,35 → 13,4).
@@ -94,10 +98,11 @@ def cantidad(valor: float, unidad: str) -> str:
             s = s.rstrip("0").rstrip(",")
         return s
 
+    grande = _round(valor) >= 1000  # 999,6 g se muestra como 1 kg, no como "1.000 g"
     if unidad == "g":
-        return f"{n(valor / 1000)} kg" if valor >= 1000 else f"{n(valor, 0)} g"
+        return f"{n(valor / 1000)} kg" if grande else f"{n(valor, 0)} g"
     if unidad == "ml":
-        return f"{n(valor / 1000)} L" if valor >= 1000 else f"{n(valor, 0)} ml"
+        return f"{n(valor / 1000)} L" if grande else f"{n(valor, 0)} ml"
     u = math.ceil(valor)
     return f"{u} {'unidad' if u == 1 else 'unidades'}"
 
@@ -140,12 +145,13 @@ def calcular_plan(platos: list[dict], ingredientes: list[dict], esc: dict,
         nec = necesidad.get(ing["id"], 0)
         falta = nec * MARGEN - ing["stock"]
         if falta > 0:
-            comprar = math.ceil(falta / ing["compra_minima"]) * ing["compra_minima"]
+            paso = ing["compra_minima"] if ing["compra_minima"] > 0 else 1
+            comprar = math.ceil(falta / paso) * paso
             compras.append({"ingrediente_id": ing["id"], "necesita": nec, "tiene": ing["stock"],
                             "comprar": comprar, "costo": _costo(ing, comprar)})
         elif ing["vence_en_dias"] <= 2 and ing["stock"] - nec > 0:
             sobra = ing["stock"] - nec
-            candidatos = sorted((p for p in platos if any(l["ingrediente_id"] == ing["id"] for l in p["receta"])),
+            candidatos = sorted((p for p in platos if _cant_por(p, ing["id"]) > 0),
                                 key=lambda p: -_cant_por(p, ing["id"]))
             if candidatos and sobra / _cant_por(candidatos[0], ing["id"]) >= 3:
                 sobrantes.append({"ingrediente_id": ing["id"], "sobra": sobra,
@@ -169,12 +175,13 @@ def calcular_plan(platos: list[dict], ingredientes: list[dict], esc: dict,
     for s in sobrantes[:2]:
         ing = ing_por_id[s["ingrediente_id"]]
         plato = plato_por_id.get(s["plato_sugerido"]) if s["plato_sugerido"] else None
-        porciones = math.floor(s["sobra"] / _cant_por(plato, ing["id"])) if plato else 0
-        vence = "se daña mañana" if s["vence_en_dias"] <= 1 else f"se daña en {s['vence_en_dias']} días"
+        extra = math.floor(s["sobra"] / _cant_por(plato, ing["id"])) if plato else 0
+        vence = ("se daña hoy" if s["vence_en_dias"] <= 0 else "se daña mañana" if s["vence_en_dias"] == 1
+                 else f"se daña en {s['vence_en_dias']} días")
         promo_acc.append({
             "tipo": "promocionar", "ref": plato["id"] if plato else ing["id"],
             "que": f"Ofrece {plato['nombre'].lower()} como plato del día" if plato else f"Aprovecha {ing['nombre'].lower()}",
-            "cuanto": f"{porciones} porciones extra" if plato else cantidad(s["sobra"], ing["unidad"]),
+            "cuanto": f"{extra} {'porción extra' if extra == 1 else 'porciones extra'}" if plato else cantidad(s["sobra"], ing["unidad"]),
             "por_que": f"Te sobran {cantidad(s['sobra'], ing['unidad'])} de {ing['nombre'].lower()} y {vence}.",
         })
 
@@ -186,7 +193,7 @@ def calcular_plan(platos: list[dict], ingredientes: list[dict], esc: dict,
     prep_acc = []
 
     def motivos_sin_dia(p: dict) -> str:
-        return ", ".join(m for m in p["motivos"] if not m.startswith(dia))
+        return ", ".join(m for m in p["motivos"] if not m.startswith(dia) and m != "modelo SageMaker")
 
     subida = next((c for c in cambios if c["r"] >= 1.2), None)
     if subida:
@@ -194,7 +201,7 @@ def calcular_plan(platos: list[dict], ingredientes: list[dict], esc: dict,
         prep_acc.append({
             "tipo": "preparar", "ref": pl["id"],
             "que": f"Prepara más {pl['nombre'].lower()}",
-            "cuanto": f"{subida['p']['unidades']} porciones",
+            "cuanto": porciones(subida['p']['unidades']),
             "por_que": f"Un {dia} normal se venden {subida['p']['normal']}; {motivos_sin_dia(subida['p'])}.",
         })
     bajada = next((c for c in reversed(cambios) if c["r"] <= 0.8), None)
@@ -203,7 +210,7 @@ def calcular_plan(platos: list[dict], ingredientes: list[dict], esc: dict,
         prep_acc.append({
             "tipo": "alerta", "ref": pl["id"],
             "que": f"Prepara menos {pl['nombre'].lower()}",
-            "cuanto": f"{bajada['p']['unidades']} porciones",
+            "cuanto": porciones(bajada['p']['unidades']),
             "por_que": f"Un {dia} normal se venden {bajada['p']['normal']}; {motivos_sin_dia(bajada['p'])}.",
         })
 
