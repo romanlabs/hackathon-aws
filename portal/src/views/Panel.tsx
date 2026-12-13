@@ -200,7 +200,12 @@ export default function Panel({ plan, anterior, platos, inventario, escenario, s
           </tbody>
         </table>
         </div>
-        <p className="pie-seccion">Rango esperado de ±15% por plato. Las barras comparan el volumen entre platos.</p>
+        <p className="pie-seccion">
+          {plan.pronostico.some((p) => p.motivos.includes('modelo SageMaker'))
+            ? 'Venta normal de cada plato pronosticada por un modelo XGBoost entrenado en Amazon SageMaker; el simulador aplica encima lluvia, festivo y quincena. '
+            : 'Pronóstico base por día de la semana (modo demo). '}
+          Rango esperado de ±15%.
+        </p>
       </section>
       <p className="pie-seccion no-imprimir">Datos simulados para la demo del hackathon: un año de ventas inventadas con patrones de quincena, fin de semana, festivos y lluvia.</p>
     </>
