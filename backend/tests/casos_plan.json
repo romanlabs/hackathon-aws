@@ -1,0 +1,1955 @@
+[
+  {
+    "escenario": {
+      "fecha": "2026-12-14",
+      "lluvia": false,
+      "festivo": false,
+      "quincena": true
+    },
+    "plan": {
+      "escenario": {
+        "fecha": "2026-12-14",
+        "lluvia": false,
+        "festivo": false,
+        "quincena": true
+      },
+      "pronostico": [
+        {
+          "plato_id": "corriente",
+          "unidades": 42,
+          "minimo": 35,
+          "maximo": 49,
+          "normal": 38,
+          "motivos": [
+            "lunes −15%",
+            "quincena +10%"
+          ]
+        },
+        {
+          "plato_id": "pollo-asado",
+          "unidades": 27,
+          "minimo": 22,
+          "maximo": 32,
+          "normal": 22,
+          "motivos": [
+            "lunes −15%",
+            "quincena +20%"
+          ]
+        },
+        {
+          "plato_id": "bandeja-paisa",
+          "unidades": 21,
+          "minimo": 17,
+          "maximo": 25,
+          "normal": 17,
+          "motivos": [
+            "lunes −15%",
+            "quincena +25%"
+          ]
+        },
+        {
+          "plato_id": "arroz-pollo",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 15,
+          "motivos": [
+            "lunes −15%",
+            "quincena +10%"
+          ]
+        },
+        {
+          "plato_id": "carne-asada",
+          "unidades": 15,
+          "minimo": 12,
+          "maximo": 18,
+          "normal": 12,
+          "motivos": [
+            "lunes −15%",
+            "quincena +30%"
+          ]
+        },
+        {
+          "plato_id": "sancocho",
+          "unidades": 11,
+          "minimo": 9,
+          "maximo": 13,
+          "normal": 10,
+          "motivos": [
+            "lunes −15%",
+            "quincena +5%"
+          ]
+        },
+        {
+          "plato_id": "ajiaco",
+          "unidades": 9,
+          "minimo": 7,
+          "maximo": 11,
+          "normal": 9,
+          "motivos": [
+            "lunes −15%",
+            "quincena +5%"
+          ]
+        },
+        {
+          "plato_id": "crema-ahuyama",
+          "unidades": 7,
+          "minimo": 5,
+          "maximo": 9,
+          "normal": 7,
+          "motivos": [
+            "lunes −15%"
+          ]
+        },
+        {
+          "plato_id": "mojarra",
+          "unidades": 6,
+          "minimo": 5,
+          "maximo": 7,
+          "normal": 5,
+          "motivos": [
+            "lunes −15%",
+            "quincena +20%"
+          ]
+        },
+        {
+          "plato_id": "hamburguesa",
+          "unidades": 14,
+          "minimo": 11,
+          "maximo": 17,
+          "normal": 10,
+          "motivos": [
+            "lunes −15%",
+            "quincena +35%"
+          ]
+        },
+        {
+          "plato_id": "tamal",
+          "unidades": 7,
+          "minimo": 5,
+          "maximo": 9,
+          "normal": 7,
+          "motivos": [
+            "lunes −15%"
+          ]
+        },
+        {
+          "plato_id": "chocolate",
+          "unidades": 6,
+          "minimo": 5,
+          "maximo": 7,
+          "normal": 6,
+          "motivos": [
+            "lunes −15%"
+          ]
+        },
+        {
+          "plato_id": "limonada-coco",
+          "unidades": 22,
+          "minimo": 18,
+          "maximo": 26,
+          "normal": 19,
+          "motivos": [
+            "lunes −15%",
+            "quincena +15%"
+          ]
+        },
+        {
+          "plato_id": "jugo-natural",
+          "unidades": 27,
+          "minimo": 22,
+          "maximo": 32,
+          "normal": 26,
+          "motivos": [
+            "lunes −15%",
+            "quincena +5%"
+          ]
+        },
+        {
+          "plato_id": "arroz-leche",
+          "unidades": 9,
+          "minimo": 7,
+          "maximo": 11,
+          "normal": 9,
+          "motivos": [
+            "lunes −15%",
+            "quincena +10%"
+          ]
+        }
+      ],
+      "compras": [
+        {
+          "ingrediente_id": "res",
+          "necesita": 12570,
+          "tiene": 6000,
+          "comprar": 8000,
+          "costo": 256000
+        },
+        {
+          "ingrediente_id": "pollo",
+          "necesita": 15120,
+          "tiene": 9000,
+          "comprar": 8000,
+          "costo": 112000
+        },
+        {
+          "ingrediente_id": "platano",
+          "necesita": 43,
+          "tiene": 25,
+          "comprar": 30,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "frijol",
+          "necesita": 6720,
+          "tiene": 5000,
+          "comprar": 4000,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "cerdo",
+          "necesita": 3710,
+          "tiene": 4000,
+          "comprar": 1000,
+          "costo": 26000
+        },
+        {
+          "ingrediente_id": "gallina",
+          "necesita": 2750,
+          "tiene": 3000,
+          "comprar": 1000,
+          "costo": 18000
+        },
+        {
+          "ingrediente_id": "mojarra",
+          "necesita": 6,
+          "tiene": 6,
+          "comprar": 1,
+          "costo": 9000
+        },
+        {
+          "ingrediente_id": "tomate",
+          "necesita": 4100,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 8000
+        }
+      ],
+      "sobrantes": [
+        {
+          "ingrediente_id": "almojabana",
+          "sobra": 8,
+          "vence_en_dias": 1,
+          "plato_sugerido": "chocolate"
+        },
+        {
+          "ingrediente_id": "ahuyama",
+          "sobra": 3890,
+          "vence_en_dias": 2,
+          "plato_sugerido": "crema-ahuyama"
+        },
+        {
+          "ingrediente_id": "aguacate",
+          "sobra": 2.5,
+          "vence_en_dias": 2,
+          "plato_sugerido": "bandeja-paisa"
+        }
+      ],
+      "acciones": [
+        {
+          "tipo": "comprar",
+          "ref": "res",
+          "que": "Compra carne de res",
+          "cuanto": "8 kg · $256.000",
+          "por_que": "Para almuerzo corriente, carne asada y bandeja paisa necesitas 12,6 kg y tienes 6 kg."
+        },
+        {
+          "tipo": "promocionar",
+          "ref": "chocolate",
+          "que": "Ofrece chocolate con almojábana como plato del día",
+          "cuanto": "8 porciones extra",
+          "por_que": "Te sobran 8 unidades de almojábana y se daña mañana."
+        },
+        {
+          "tipo": "preparar",
+          "ref": "pollo-asado",
+          "que": "Prepara más pollo asado",
+          "cuanto": "27 porciones",
+          "por_que": "Un lunes normal se venden 22; quincena +20%."
+        },
+        {
+          "tipo": "comprar",
+          "ref": "pollo",
+          "que": "Compra pollo",
+          "cuanto": "8 kg · $112.000",
+          "por_que": "Para pollo asado, arroz con pollo y ajiaco necesitas 15,1 kg y tienes 9 kg."
+        },
+        {
+          "tipo": "promocionar",
+          "ref": "crema-ahuyama",
+          "que": "Ofrece crema de ahuyama como plato del día",
+          "cuanto": "15 porciones extra",
+          "por_que": "Te sobran 3,9 kg de ahuyama y se daña en 2 días."
+        }
+      ],
+      "totales": {
+        "porciones": 240,
+        "ingresos": 4122000,
+        "costo_compras": 501000
+      },
+      "redactado_por": "plantilla"
+    }
+  },
+  {
+    "escenario": {
+      "fecha": "2026-12-14",
+      "lluvia": true,
+      "festivo": false,
+      "quincena": true
+    },
+    "plan": {
+      "escenario": {
+        "fecha": "2026-12-14",
+        "lluvia": true,
+        "festivo": false,
+        "quincena": true
+      },
+      "pronostico": [
+        {
+          "plato_id": "corriente",
+          "unidades": 42,
+          "minimo": 35,
+          "maximo": 49,
+          "normal": 38,
+          "motivos": [
+            "lunes −15%",
+            "quincena +10%"
+          ]
+        },
+        {
+          "plato_id": "pollo-asado",
+          "unidades": 28,
+          "minimo": 23,
+          "maximo": 33,
+          "normal": 22,
+          "motivos": [
+            "lunes −15%",
+            "quincena +20%",
+            "lluvia +5%"
+          ]
+        },
+        {
+          "plato_id": "bandeja-paisa",
+          "unidades": 20,
+          "minimo": 17,
+          "maximo": 23,
+          "normal": 17,
+          "motivos": [
+            "lunes −15%",
+            "quincena +25%",
+            "lluvia −5%"
+          ]
+        },
+        {
+          "plato_id": "arroz-pollo",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 15,
+          "motivos": [
+            "lunes −15%",
+            "quincena +10%"
+          ]
+        },
+        {
+          "plato_id": "carne-asada",
+          "unidades": 15,
+          "minimo": 12,
+          "maximo": 18,
+          "normal": 12,
+          "motivos": [
+            "lunes −15%",
+            "quincena +30%",
+            "lluvia −5%"
+          ]
+        },
+        {
+          "plato_id": "sancocho",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 10,
+          "motivos": [
+            "lunes −15%",
+            "quincena +5%",
+            "lluvia +60%"
+          ]
+        },
+        {
+          "plato_id": "ajiaco",
+          "unidades": 13,
+          "minimo": 11,
+          "maximo": 15,
+          "normal": 9,
+          "motivos": [
+            "lunes −15%",
+            "quincena +5%",
+            "lluvia +50%"
+          ]
+        },
+        {
+          "plato_id": "crema-ahuyama",
+          "unidades": 12,
+          "minimo": 10,
+          "maximo": 14,
+          "normal": 7,
+          "motivos": [
+            "lunes −15%",
+            "lluvia +70%"
+          ]
+        },
+        {
+          "plato_id": "mojarra",
+          "unidades": 5,
+          "minimo": 4,
+          "maximo": 6,
+          "normal": 5,
+          "motivos": [
+            "lunes −15%",
+            "quincena +20%",
+            "lluvia −20%"
+          ]
+        },
+        {
+          "plato_id": "hamburguesa",
+          "unidades": 15,
+          "minimo": 12,
+          "maximo": 18,
+          "normal": 10,
+          "motivos": [
+            "lunes −15%",
+            "quincena +35%",
+            "lluvia +10%"
+          ]
+        },
+        {
+          "plato_id": "tamal",
+          "unidades": 9,
+          "minimo": 7,
+          "maximo": 11,
+          "normal": 7,
+          "motivos": [
+            "lunes −15%",
+            "lluvia +30%"
+          ]
+        },
+        {
+          "plato_id": "chocolate",
+          "unidades": 11,
+          "minimo": 9,
+          "maximo": 13,
+          "normal": 6,
+          "motivos": [
+            "lunes −15%",
+            "lluvia +90%"
+          ]
+        },
+        {
+          "plato_id": "limonada-coco",
+          "unidades": 13,
+          "minimo": 11,
+          "maximo": 15,
+          "normal": 19,
+          "motivos": [
+            "lunes −15%",
+            "quincena +15%",
+            "lluvia −40%"
+          ]
+        },
+        {
+          "plato_id": "jugo-natural",
+          "unidades": 20,
+          "minimo": 17,
+          "maximo": 23,
+          "normal": 26,
+          "motivos": [
+            "lunes −15%",
+            "quincena +5%",
+            "lluvia −25%"
+          ]
+        },
+        {
+          "plato_id": "arroz-leche",
+          "unidades": 10,
+          "minimo": 8,
+          "maximo": 12,
+          "normal": 9,
+          "motivos": [
+            "lunes −15%",
+            "quincena +10%",
+            "lluvia +10%"
+          ]
+        }
+      ],
+      "compras": [
+        {
+          "ingrediente_id": "res",
+          "necesita": 12600,
+          "tiene": 6000,
+          "comprar": 8000,
+          "costo": 256000
+        },
+        {
+          "ingrediente_id": "pollo",
+          "necesita": 16240,
+          "tiene": 9000,
+          "comprar": 9000,
+          "costo": 126000
+        },
+        {
+          "ingrediente_id": "gallina",
+          "necesita": 4250,
+          "tiene": 3000,
+          "comprar": 2000,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "platano",
+          "necesita": 44.5,
+          "tiene": 25,
+          "comprar": 30,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "frijol",
+          "necesita": 6600,
+          "tiene": 5000,
+          "comprar": 4000,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "cerdo",
+          "necesita": 3720,
+          "tiene": 4000,
+          "comprar": 1000,
+          "costo": 26000
+        },
+        {
+          "ingrediente_id": "papa",
+          "necesita": 15490,
+          "tiene": 15000,
+          "comprar": 5000,
+          "costo": 14000
+        },
+        {
+          "ingrediente_id": "mazorca",
+          "necesita": 15,
+          "tiene": 12,
+          "comprar": 6,
+          "costo": 9000
+        },
+        {
+          "ingrediente_id": "tomate",
+          "necesita": 4130,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 8000
+        }
+      ],
+      "sobrantes": [
+        {
+          "ingrediente_id": "ahuyama",
+          "sobra": 2640,
+          "vence_en_dias": 2,
+          "plato_sugerido": "crema-ahuyama"
+        },
+        {
+          "ingrediente_id": "almojabana",
+          "sobra": 3,
+          "vence_en_dias": 1,
+          "plato_sugerido": "chocolate"
+        },
+        {
+          "ingrediente_id": "aguacate",
+          "sobra": 1.75,
+          "vence_en_dias": 2,
+          "plato_sugerido": "bandeja-paisa"
+        }
+      ],
+      "acciones": [
+        {
+          "tipo": "comprar",
+          "ref": "res",
+          "que": "Compra carne de res",
+          "cuanto": "8 kg · $256.000",
+          "por_que": "Para almuerzo corriente, carne asada y bandeja paisa necesitas 12,6 kg y tienes 6 kg."
+        },
+        {
+          "tipo": "promocionar",
+          "ref": "crema-ahuyama",
+          "que": "Ofrece crema de ahuyama como plato del día",
+          "cuanto": "10 porciones extra",
+          "por_que": "Te sobran 2,6 kg de ahuyama y se daña en 2 días."
+        },
+        {
+          "tipo": "preparar",
+          "ref": "sancocho",
+          "que": "Prepara más sancocho de gallina",
+          "cuanto": "17 porciones",
+          "por_que": "Un lunes normal se venden 10; quincena +5%, lluvia +60%."
+        },
+        {
+          "tipo": "comprar",
+          "ref": "pollo",
+          "que": "Compra pollo",
+          "cuanto": "9 kg · $126.000",
+          "por_que": "Para pollo asado, arroz con pollo y ajiaco necesitas 16,2 kg y tienes 9 kg."
+        },
+        {
+          "tipo": "alerta",
+          "ref": "limonada-coco",
+          "que": "Prepara menos limonada de coco",
+          "cuanto": "13 porciones",
+          "por_que": "Un lunes normal se venden 19; quincena +15%, lluvia −40%."
+        }
+      ],
+      "totales": {
+        "porciones": 247,
+        "ingresos": 4324000,
+        "costo_compras": 547000
+      },
+      "redactado_por": "plantilla"
+    }
+  },
+  {
+    "escenario": {
+      "fecha": "2026-12-19",
+      "lluvia": false,
+      "festivo": false,
+      "quincena": false
+    },
+    "plan": {
+      "escenario": {
+        "fecha": "2026-12-19",
+        "lluvia": false,
+        "festivo": false,
+        "quincena": false
+      },
+      "pronostico": [
+        {
+          "plato_id": "corriente",
+          "unidades": 31,
+          "minimo": 26,
+          "maximo": 36,
+          "normal": 31,
+          "motivos": [
+            "fin de semana −30%"
+          ]
+        },
+        {
+          "plato_id": "pollo-asado",
+          "unidades": 35,
+          "minimo": 29,
+          "maximo": 41,
+          "normal": 35,
+          "motivos": [
+            "fin de semana +35%"
+          ]
+        },
+        {
+          "plato_id": "bandeja-paisa",
+          "unidades": 26,
+          "minimo": 22,
+          "maximo": 30,
+          "normal": 26,
+          "motivos": [
+            "fin de semana +30%"
+          ]
+        },
+        {
+          "plato_id": "arroz-pollo",
+          "unidades": 18,
+          "minimo": 15,
+          "maximo": 21,
+          "normal": 18,
+          "motivos": []
+        },
+        {
+          "plato_id": "carne-asada",
+          "unidades": 18,
+          "minimo": 15,
+          "maximo": 21,
+          "normal": 18,
+          "motivos": [
+            "fin de semana +30%"
+          ]
+        },
+        {
+          "plato_id": "sancocho",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 17,
+          "motivos": [
+            "fin de semana +40%"
+          ]
+        },
+        {
+          "plato_id": "ajiaco",
+          "unidades": 12,
+          "minimo": 10,
+          "maximo": 14,
+          "normal": 12,
+          "motivos": [
+            "fin de semana +15%"
+          ]
+        },
+        {
+          "plato_id": "crema-ahuyama",
+          "unidades": 7,
+          "minimo": 5,
+          "maximo": 9,
+          "normal": 7,
+          "motivos": [
+            "fin de semana −10%"
+          ]
+        },
+        {
+          "plato_id": "mojarra",
+          "unidades": 9,
+          "minimo": 7,
+          "maximo": 11,
+          "normal": 9,
+          "motivos": [
+            "fin de semana +50%"
+          ]
+        },
+        {
+          "plato_id": "hamburguesa",
+          "unidades": 18,
+          "minimo": 15,
+          "maximo": 21,
+          "normal": 18,
+          "motivos": [
+            "fin de semana +50%"
+          ]
+        },
+        {
+          "plato_id": "tamal",
+          "unidades": 12,
+          "minimo": 10,
+          "maximo": 14,
+          "normal": 12,
+          "motivos": [
+            "fin de semana +50%"
+          ]
+        },
+        {
+          "plato_id": "chocolate",
+          "unidades": 9,
+          "minimo": 7,
+          "maximo": 11,
+          "normal": 9,
+          "motivos": [
+            "fin de semana +30%"
+          ]
+        },
+        {
+          "plato_id": "limonada-coco",
+          "unidades": 29,
+          "minimo": 24,
+          "maximo": 34,
+          "normal": 29,
+          "motivos": [
+            "fin de semana +30%"
+          ]
+        },
+        {
+          "plato_id": "jugo-natural",
+          "unidades": 33,
+          "minimo": 28,
+          "maximo": 38,
+          "normal": 33,
+          "motivos": [
+            "fin de semana +10%"
+          ]
+        },
+        {
+          "plato_id": "arroz-leche",
+          "unidades": 12,
+          "minimo": 10,
+          "maximo": 14,
+          "normal": 12,
+          "motivos": [
+            "fin de semana +20%"
+          ]
+        }
+      ],
+      "compras": [
+        {
+          "ingrediente_id": "res",
+          "necesita": 13420,
+          "tiene": 6000,
+          "comprar": 9000,
+          "costo": 288000
+        },
+        {
+          "ingrediente_id": "pollo",
+          "necesita": 19220,
+          "tiene": 9000,
+          "comprar": 13000,
+          "costo": 182000
+        },
+        {
+          "ingrediente_id": "cerdo",
+          "necesita": 4860,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 52000
+        },
+        {
+          "ingrediente_id": "gallina",
+          "necesita": 4250,
+          "tiene": 3000,
+          "comprar": 2000,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "mojarra",
+          "necesita": 9,
+          "tiene": 6,
+          "comprar": 4,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "platano",
+          "necesita": 46,
+          "tiene": 25,
+          "comprar": 30,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "frijol",
+          "necesita": 6220,
+          "tiene": 5000,
+          "comprar": 2000,
+          "costo": 18000
+        },
+        {
+          "ingrediente_id": "papa",
+          "necesita": 17740,
+          "tiene": 15000,
+          "comprar": 5000,
+          "costo": 14000
+        },
+        {
+          "ingrediente_id": "aguacate",
+          "necesita": 9.5,
+          "tiene": 10,
+          "comprar": 5,
+          "costo": 12500
+        },
+        {
+          "ingrediente_id": "leche-coco",
+          "necesita": 3480,
+          "tiene": 3000,
+          "comprar": 1000,
+          "costo": 12000
+        },
+        {
+          "ingrediente_id": "mazorca",
+          "necesita": 14.5,
+          "tiene": 12,
+          "comprar": 6,
+          "costo": 9000
+        },
+        {
+          "ingrediente_id": "tomate",
+          "necesita": 3890,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 8000
+        }
+      ],
+      "sobrantes": [
+        {
+          "ingrediente_id": "ahuyama",
+          "sobra": 4770,
+          "vence_en_dias": 2,
+          "plato_sugerido": "crema-ahuyama"
+        },
+        {
+          "ingrediente_id": "almojabana",
+          "sobra": 5,
+          "vence_en_dias": 1,
+          "plato_sugerido": "chocolate"
+        }
+      ],
+      "acciones": [
+        {
+          "tipo": "comprar",
+          "ref": "res",
+          "que": "Compra carne de res",
+          "cuanto": "9 kg · $288.000",
+          "por_que": "Para carne asada, bandeja paisa y almuerzo corriente necesitas 13,4 kg y tienes 6 kg."
+        },
+        {
+          "tipo": "promocionar",
+          "ref": "crema-ahuyama",
+          "que": "Ofrece crema de ahuyama como plato del día",
+          "cuanto": "19 porciones extra",
+          "por_que": "Te sobran 4,8 kg de ahuyama y se daña en 2 días."
+        },
+        {
+          "tipo": "comprar",
+          "ref": "pollo",
+          "que": "Compra pollo",
+          "cuanto": "13 kg · $182.000",
+          "por_que": "Para pollo asado, arroz con pollo y ajiaco necesitas 19,2 kg y tienes 9 kg."
+        },
+        {
+          "tipo": "promocionar",
+          "ref": "chocolate",
+          "que": "Ofrece chocolate con almojábana como plato del día",
+          "cuanto": "5 porciones extra",
+          "por_que": "Te sobran 5 unidades de almojábana y se daña mañana."
+        },
+        {
+          "tipo": "comprar",
+          "ref": "cerdo",
+          "que": "Compra cerdo y chicharrón",
+          "cuanto": "2 kg · $52.000",
+          "por_que": "Para bandeja paisa y tamal tolimense necesitas 4,9 kg y tienes 4 kg."
+        }
+      ],
+      "totales": {
+        "porciones": 286,
+        "ingresos": 4946000,
+        "costo_compras": 703500
+      },
+      "redactado_por": "plantilla"
+    }
+  },
+  {
+    "escenario": {
+      "fecha": "2026-12-19",
+      "lluvia": true,
+      "festivo": false,
+      "quincena": false
+    },
+    "plan": {
+      "escenario": {
+        "fecha": "2026-12-19",
+        "lluvia": true,
+        "festivo": false,
+        "quincena": false
+      },
+      "pronostico": [
+        {
+          "plato_id": "corriente",
+          "unidades": 31,
+          "minimo": 26,
+          "maximo": 36,
+          "normal": 31,
+          "motivos": [
+            "fin de semana −30%"
+          ]
+        },
+        {
+          "plato_id": "pollo-asado",
+          "unidades": 37,
+          "minimo": 31,
+          "maximo": 43,
+          "normal": 35,
+          "motivos": [
+            "fin de semana +35%",
+            "lluvia +5%"
+          ]
+        },
+        {
+          "plato_id": "bandeja-paisa",
+          "unidades": 25,
+          "minimo": 21,
+          "maximo": 29,
+          "normal": 26,
+          "motivos": [
+            "fin de semana +30%",
+            "lluvia −5%"
+          ]
+        },
+        {
+          "plato_id": "arroz-pollo",
+          "unidades": 18,
+          "minimo": 15,
+          "maximo": 21,
+          "normal": 18,
+          "motivos": []
+        },
+        {
+          "plato_id": "carne-asada",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 18,
+          "motivos": [
+            "fin de semana +30%",
+            "lluvia −5%"
+          ]
+        },
+        {
+          "plato_id": "sancocho",
+          "unidades": 27,
+          "minimo": 22,
+          "maximo": 32,
+          "normal": 17,
+          "motivos": [
+            "fin de semana +40%",
+            "lluvia +60%"
+          ]
+        },
+        {
+          "plato_id": "ajiaco",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 12,
+          "motivos": [
+            "fin de semana +15%",
+            "lluvia +50%"
+          ]
+        },
+        {
+          "plato_id": "crema-ahuyama",
+          "unidades": 12,
+          "minimo": 10,
+          "maximo": 14,
+          "normal": 7,
+          "motivos": [
+            "fin de semana −10%",
+            "lluvia +70%"
+          ]
+        },
+        {
+          "plato_id": "mojarra",
+          "unidades": 7,
+          "minimo": 5,
+          "maximo": 9,
+          "normal": 9,
+          "motivos": [
+            "fin de semana +50%",
+            "lluvia −20%"
+          ]
+        },
+        {
+          "plato_id": "hamburguesa",
+          "unidades": 20,
+          "minimo": 17,
+          "maximo": 23,
+          "normal": 18,
+          "motivos": [
+            "fin de semana +50%",
+            "lluvia +10%"
+          ]
+        },
+        {
+          "plato_id": "tamal",
+          "unidades": 16,
+          "minimo": 13,
+          "maximo": 19,
+          "normal": 12,
+          "motivos": [
+            "fin de semana +50%",
+            "lluvia +30%"
+          ]
+        },
+        {
+          "plato_id": "chocolate",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 9,
+          "motivos": [
+            "fin de semana +30%",
+            "lluvia +90%"
+          ]
+        },
+        {
+          "plato_id": "limonada-coco",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 29,
+          "motivos": [
+            "fin de semana +30%",
+            "lluvia −40%"
+          ]
+        },
+        {
+          "plato_id": "jugo-natural",
+          "unidades": 25,
+          "minimo": 21,
+          "maximo": 29,
+          "normal": 33,
+          "motivos": [
+            "fin de semana +10%",
+            "lluvia −25%"
+          ]
+        },
+        {
+          "plato_id": "arroz-leche",
+          "unidades": 13,
+          "minimo": 11,
+          "maximo": 15,
+          "normal": 12,
+          "motivos": [
+            "fin de semana +20%",
+            "lluvia +10%"
+          ]
+        }
+      ],
+      "compras": [
+        {
+          "ingrediente_id": "res",
+          "necesita": 13350,
+          "tiene": 6000,
+          "comprar": 9000,
+          "costo": 288000
+        },
+        {
+          "ingrediente_id": "pollo",
+          "necesita": 21010,
+          "tiene": 9000,
+          "comprar": 15000,
+          "costo": 210000
+        },
+        {
+          "ingrediente_id": "gallina",
+          "necesita": 6750,
+          "tiene": 3000,
+          "comprar": 5000,
+          "costo": 90000
+        },
+        {
+          "ingrediente_id": "cerdo",
+          "necesita": 5030,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 52000
+        },
+        {
+          "ingrediente_id": "platano",
+          "necesita": 48.5,
+          "tiene": 25,
+          "comprar": 30,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "papa",
+          "necesita": 20440,
+          "tiene": 15000,
+          "comprar": 10000,
+          "costo": 28000
+        },
+        {
+          "ingrediente_id": "mazorca",
+          "necesita": 22,
+          "tiene": 12,
+          "comprar": 18,
+          "costo": 27000
+        },
+        {
+          "ingrediente_id": "mojarra",
+          "necesita": 7,
+          "tiene": 6,
+          "comprar": 2,
+          "costo": 18000
+        },
+        {
+          "ingrediente_id": "frijol",
+          "necesita": 6100,
+          "tiene": 5000,
+          "comprar": 2000,
+          "costo": 18000
+        },
+        {
+          "ingrediente_id": "almojabana",
+          "necesita": 17,
+          "tiene": 14,
+          "comprar": 10,
+          "costo": 15000
+        },
+        {
+          "ingrediente_id": "aguacate",
+          "necesita": 10.5,
+          "tiene": 10,
+          "comprar": 5,
+          "costo": 12500
+        },
+        {
+          "ingrediente_id": "masa-maiz",
+          "necesita": 4000,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 12000
+        },
+        {
+          "ingrediente_id": "pan",
+          "necesita": 20,
+          "tiene": 20,
+          "comprar": 10,
+          "costo": 10000
+        },
+        {
+          "ingrediente_id": "leche",
+          "necesita": 7400,
+          "tiene": 8000,
+          "comprar": 2000,
+          "costo": 8400
+        },
+        {
+          "ingrediente_id": "tomate",
+          "necesita": 3890,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 8000
+        }
+      ],
+      "sobrantes": [
+        {
+          "ingrediente_id": "ahuyama",
+          "sobra": 3520,
+          "vence_en_dias": 2,
+          "plato_sugerido": "crema-ahuyama"
+        }
+      ],
+      "acciones": [
+        {
+          "tipo": "comprar",
+          "ref": "res",
+          "que": "Compra carne de res",
+          "cuanto": "9 kg · $288.000",
+          "por_que": "Para carne asada, almuerzo corriente y bandeja paisa necesitas 13,4 kg y tienes 6 kg."
+        },
+        {
+          "tipo": "promocionar",
+          "ref": "crema-ahuyama",
+          "que": "Ofrece crema de ahuyama como plato del día",
+          "cuanto": "14 porciones extra",
+          "por_que": "Te sobran 3,5 kg de ahuyama y se daña en 2 días."
+        },
+        {
+          "tipo": "preparar",
+          "ref": "sancocho",
+          "que": "Prepara más sancocho de gallina",
+          "cuanto": "27 porciones",
+          "por_que": "Un sábado normal se venden 17; fin de semana +40%, lluvia +60%."
+        },
+        {
+          "tipo": "comprar",
+          "ref": "pollo",
+          "que": "Compra pollo",
+          "cuanto": "15 kg · $210.000",
+          "por_que": "Para pollo asado, arroz con pollo y ajiaco necesitas 21 kg y tienes 9 kg."
+        },
+        {
+          "tipo": "alerta",
+          "ref": "limonada-coco",
+          "que": "Prepara menos limonada de coco",
+          "cuanto": "17 porciones",
+          "por_que": "Un sábado normal se venden 29; fin de semana +30%, lluvia −40%."
+        }
+      ],
+      "totales": {
+        "porciones": 299,
+        "ingresos": 5262000,
+        "costo_compras": 832900
+      },
+      "redactado_por": "plantilla"
+    }
+  },
+  {
+    "escenario": {
+      "fecha": "2026-12-25",
+      "lluvia": false,
+      "festivo": true,
+      "quincena": false
+    },
+    "plan": {
+      "escenario": {
+        "fecha": "2026-12-25",
+        "lluvia": false,
+        "festivo": true,
+        "quincena": false
+      },
+      "pronostico": [
+        {
+          "plato_id": "corriente",
+          "unidades": 30,
+          "minimo": 25,
+          "maximo": 35,
+          "normal": 50,
+          "motivos": [
+            "viernes +10%",
+            "festivo −40%"
+          ]
+        },
+        {
+          "plato_id": "pollo-asado",
+          "unidades": 39,
+          "minimo": 33,
+          "maximo": 45,
+          "normal": 29,
+          "motivos": [
+            "viernes +10%",
+            "festivo +35%"
+          ]
+        },
+        {
+          "plato_id": "bandeja-paisa",
+          "unidades": 29,
+          "minimo": 24,
+          "maximo": 34,
+          "normal": 22,
+          "motivos": [
+            "viernes +10%",
+            "festivo +30%"
+          ]
+        },
+        {
+          "plato_id": "arroz-pollo",
+          "unidades": 22,
+          "minimo": 18,
+          "maximo": 26,
+          "normal": 20,
+          "motivos": [
+            "viernes +10%",
+            "festivo +10%"
+          ]
+        },
+        {
+          "plato_id": "carne-asada",
+          "unidades": 20,
+          "minimo": 17,
+          "maximo": 23,
+          "normal": 15,
+          "motivos": [
+            "viernes +10%",
+            "festivo +30%"
+          ]
+        },
+        {
+          "plato_id": "sancocho",
+          "unidades": 18,
+          "minimo": 15,
+          "maximo": 21,
+          "normal": 13,
+          "motivos": [
+            "viernes +10%",
+            "festivo +40%"
+          ]
+        },
+        {
+          "plato_id": "ajiaco",
+          "unidades": 12,
+          "minimo": 10,
+          "maximo": 14,
+          "normal": 11,
+          "motivos": [
+            "viernes +10%",
+            "festivo +10%"
+          ]
+        },
+        {
+          "plato_id": "crema-ahuyama",
+          "unidades": 9,
+          "minimo": 7,
+          "maximo": 11,
+          "normal": 9,
+          "motivos": [
+            "viernes +10%"
+          ]
+        },
+        {
+          "plato_id": "mojarra",
+          "unidades": 11,
+          "minimo": 9,
+          "maximo": 13,
+          "normal": 7,
+          "motivos": [
+            "viernes +10%",
+            "festivo +70%"
+          ]
+        },
+        {
+          "plato_id": "hamburguesa",
+          "unidades": 16,
+          "minimo": 13,
+          "maximo": 19,
+          "normal": 13,
+          "motivos": [
+            "viernes +10%",
+            "festivo +20%"
+          ]
+        },
+        {
+          "plato_id": "tamal",
+          "unidades": 14,
+          "minimo": 11,
+          "maximo": 17,
+          "normal": 9,
+          "motivos": [
+            "viernes +10%",
+            "festivo +60%"
+          ]
+        },
+        {
+          "plato_id": "chocolate",
+          "unidades": 9,
+          "minimo": 7,
+          "maximo": 11,
+          "normal": 8,
+          "motivos": [
+            "viernes +10%",
+            "festivo +20%"
+          ]
+        },
+        {
+          "plato_id": "limonada-coco",
+          "unidades": 34,
+          "minimo": 28,
+          "maximo": 40,
+          "normal": 24,
+          "motivos": [
+            "viernes +10%",
+            "festivo +40%"
+          ]
+        },
+        {
+          "plato_id": "jugo-natural",
+          "unidades": 40,
+          "minimo": 34,
+          "maximo": 46,
+          "normal": 33,
+          "motivos": [
+            "viernes +10%",
+            "festivo +20%"
+          ]
+        },
+        {
+          "plato_id": "arroz-leche",
+          "unidades": 13,
+          "minimo": 11,
+          "maximo": 15,
+          "normal": 11,
+          "motivos": [
+            "viernes +10%",
+            "festivo +20%"
+          ]
+        }
+      ],
+      "compras": [
+        {
+          "ingrediente_id": "res",
+          "necesita": 13880,
+          "tiene": 6000,
+          "comprar": 10000,
+          "costo": 320000
+        },
+        {
+          "ingrediente_id": "pollo",
+          "necesita": 21540,
+          "tiene": 9000,
+          "comprar": 15000,
+          "costo": 210000
+        },
+        {
+          "ingrediente_id": "cerdo",
+          "necesita": 5470,
+          "tiene": 4000,
+          "comprar": 3000,
+          "costo": 78000
+        },
+        {
+          "ingrediente_id": "mojarra",
+          "necesita": 11,
+          "tiene": 6,
+          "comprar": 7,
+          "costo": 63000
+        },
+        {
+          "ingrediente_id": "gallina",
+          "necesita": 4500,
+          "tiene": 3000,
+          "comprar": 2000,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "platano",
+          "necesita": 49.5,
+          "tiene": 25,
+          "comprar": 30,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "frijol",
+          "necesita": 6480,
+          "tiene": 5000,
+          "comprar": 4000,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "papa",
+          "necesita": 18760,
+          "tiene": 15000,
+          "comprar": 10000,
+          "costo": 28000
+        },
+        {
+          "ingrediente_id": "leche-coco",
+          "necesita": 4080,
+          "tiene": 3000,
+          "comprar": 2000,
+          "costo": 24000
+        },
+        {
+          "ingrediente_id": "limon",
+          "necesita": 79,
+          "tiene": 80,
+          "comprar": 50,
+          "costo": 15000
+        },
+        {
+          "ingrediente_id": "aguacate",
+          "necesita": 10.25,
+          "tiene": 10,
+          "comprar": 5,
+          "costo": 12500
+        },
+        {
+          "ingrediente_id": "mazorca",
+          "necesita": 15,
+          "tiene": 12,
+          "comprar": 6,
+          "costo": 9000
+        },
+        {
+          "ingrediente_id": "tomate",
+          "necesita": 4060,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 8000
+        }
+      ],
+      "sobrantes": [
+        {
+          "ingrediente_id": "ahuyama",
+          "sobra": 4350,
+          "vence_en_dias": 2,
+          "plato_sugerido": "crema-ahuyama"
+        },
+        {
+          "ingrediente_id": "almojabana",
+          "sobra": 5,
+          "vence_en_dias": 1,
+          "plato_sugerido": "chocolate"
+        }
+      ],
+      "acciones": [
+        {
+          "tipo": "comprar",
+          "ref": "res",
+          "que": "Compra carne de res",
+          "cuanto": "10 kg · $320.000",
+          "por_que": "Para carne asada, bandeja paisa y almuerzo corriente necesitas 13,9 kg y tienes 6 kg."
+        },
+        {
+          "tipo": "promocionar",
+          "ref": "crema-ahuyama",
+          "que": "Ofrece crema de ahuyama como plato del día",
+          "cuanto": "17 porciones extra",
+          "por_que": "Te sobran 4,4 kg de ahuyama y se daña en 2 días."
+        },
+        {
+          "tipo": "preparar",
+          "ref": "pollo-asado",
+          "que": "Prepara más pollo asado",
+          "cuanto": "39 porciones",
+          "por_que": "Un viernes normal se venden 29; festivo +35%."
+        },
+        {
+          "tipo": "comprar",
+          "ref": "pollo",
+          "que": "Compra pollo",
+          "cuanto": "15 kg · $210.000",
+          "por_que": "Para pollo asado, arroz con pollo y ajiaco necesitas 21,5 kg y tienes 9 kg."
+        },
+        {
+          "tipo": "alerta",
+          "ref": "corriente",
+          "que": "Prepara menos almuerzo corriente",
+          "cuanto": "30 porciones",
+          "por_que": "Un viernes normal se venden 50; festivo −40%."
+        }
+      ],
+      "totales": {
+        "porciones": 316,
+        "ingresos": 5411000,
+        "costo_compras": 875500
+      },
+      "redactado_por": "plantilla"
+    }
+  },
+  {
+    "escenario": {
+      "fecha": "2026-12-25",
+      "lluvia": true,
+      "festivo": true,
+      "quincena": false
+    },
+    "plan": {
+      "escenario": {
+        "fecha": "2026-12-25",
+        "lluvia": true,
+        "festivo": true,
+        "quincena": false
+      },
+      "pronostico": [
+        {
+          "plato_id": "corriente",
+          "unidades": 30,
+          "minimo": 25,
+          "maximo": 35,
+          "normal": 50,
+          "motivos": [
+            "viernes +10%",
+            "festivo −40%"
+          ]
+        },
+        {
+          "plato_id": "pollo-asado",
+          "unidades": 41,
+          "minimo": 34,
+          "maximo": 48,
+          "normal": 29,
+          "motivos": [
+            "viernes +10%",
+            "festivo +35%",
+            "lluvia +5%"
+          ]
+        },
+        {
+          "plato_id": "bandeja-paisa",
+          "unidades": 27,
+          "minimo": 22,
+          "maximo": 32,
+          "normal": 22,
+          "motivos": [
+            "viernes +10%",
+            "festivo +30%",
+            "lluvia −5%"
+          ]
+        },
+        {
+          "plato_id": "arroz-pollo",
+          "unidades": 22,
+          "minimo": 18,
+          "maximo": 26,
+          "normal": 20,
+          "motivos": [
+            "viernes +10%",
+            "festivo +10%"
+          ]
+        },
+        {
+          "plato_id": "carne-asada",
+          "unidades": 19,
+          "minimo": 16,
+          "maximo": 22,
+          "normal": 15,
+          "motivos": [
+            "viernes +10%",
+            "festivo +30%",
+            "lluvia −5%"
+          ]
+        },
+        {
+          "plato_id": "sancocho",
+          "unidades": 30,
+          "minimo": 25,
+          "maximo": 35,
+          "normal": 13,
+          "motivos": [
+            "viernes +10%",
+            "festivo +40%",
+            "lluvia +60%"
+          ]
+        },
+        {
+          "plato_id": "ajiaco",
+          "unidades": 18,
+          "minimo": 15,
+          "maximo": 21,
+          "normal": 11,
+          "motivos": [
+            "viernes +10%",
+            "festivo +10%",
+            "lluvia +50%"
+          ]
+        },
+        {
+          "plato_id": "crema-ahuyama",
+          "unidades": 15,
+          "minimo": 12,
+          "maximo": 18,
+          "normal": 9,
+          "motivos": [
+            "viernes +10%",
+            "lluvia +70%"
+          ]
+        },
+        {
+          "plato_id": "mojarra",
+          "unidades": 9,
+          "minimo": 7,
+          "maximo": 11,
+          "normal": 7,
+          "motivos": [
+            "viernes +10%",
+            "festivo +70%",
+            "lluvia −20%"
+          ]
+        },
+        {
+          "plato_id": "hamburguesa",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 13,
+          "motivos": [
+            "viernes +10%",
+            "festivo +20%",
+            "lluvia +10%"
+          ]
+        },
+        {
+          "plato_id": "tamal",
+          "unidades": 18,
+          "minimo": 15,
+          "maximo": 21,
+          "normal": 9,
+          "motivos": [
+            "viernes +10%",
+            "festivo +60%",
+            "lluvia +30%"
+          ]
+        },
+        {
+          "plato_id": "chocolate",
+          "unidades": 18,
+          "minimo": 15,
+          "maximo": 21,
+          "normal": 8,
+          "motivos": [
+            "viernes +10%",
+            "festivo +20%",
+            "lluvia +90%"
+          ]
+        },
+        {
+          "plato_id": "limonada-coco",
+          "unidades": 20,
+          "minimo": 17,
+          "maximo": 23,
+          "normal": 24,
+          "motivos": [
+            "viernes +10%",
+            "festivo +40%",
+            "lluvia −40%"
+          ]
+        },
+        {
+          "plato_id": "jugo-natural",
+          "unidades": 30,
+          "minimo": 25,
+          "maximo": 35,
+          "normal": 33,
+          "motivos": [
+            "viernes +10%",
+            "festivo +20%",
+            "lluvia −25%"
+          ]
+        },
+        {
+          "plato_id": "arroz-leche",
+          "unidades": 15,
+          "minimo": 12,
+          "maximo": 18,
+          "normal": 11,
+          "motivos": [
+            "viernes +10%",
+            "festivo +20%",
+            "lluvia +10%"
+          ]
+        }
+      ],
+      "compras": [
+        {
+          "ingrediente_id": "res",
+          "necesita": 13540,
+          "tiene": 6000,
+          "comprar": 9000,
+          "costo": 288000
+        },
+        {
+          "ingrediente_id": "pollo",
+          "necesita": 23480,
+          "tiene": 9000,
+          "comprar": 17000,
+          "costo": 238000
+        },
+        {
+          "ingrediente_id": "gallina",
+          "necesita": 7500,
+          "tiene": 3000,
+          "comprar": 6000,
+          "costo": 108000
+        },
+        {
+          "ingrediente_id": "cerdo",
+          "necesita": 5490,
+          "tiene": 4000,
+          "comprar": 3000,
+          "costo": 78000
+        },
+        {
+          "ingrediente_id": "platano",
+          "necesita": 52.5,
+          "tiene": 25,
+          "comprar": 40,
+          "costo": 48000
+        },
+        {
+          "ingrediente_id": "mojarra",
+          "necesita": 9,
+          "tiene": 6,
+          "comprar": 4,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "papa",
+          "necesita": 21750,
+          "tiene": 15000,
+          "comprar": 10000,
+          "costo": 28000
+        },
+        {
+          "ingrediente_id": "mazorca",
+          "necesita": 24,
+          "tiene": 12,
+          "comprar": 18,
+          "costo": 27000
+        },
+        {
+          "ingrediente_id": "arroz",
+          "necesita": 22730,
+          "tiene": 25000,
+          "comprar": 5000,
+          "costo": 22500
+        },
+        {
+          "ingrediente_id": "frijol",
+          "necesita": 6240,
+          "tiene": 5000,
+          "comprar": 2000,
+          "costo": 18000
+        },
+        {
+          "ingrediente_id": "almojabana",
+          "necesita": 18,
+          "tiene": 14,
+          "comprar": 10,
+          "costo": 15000
+        },
+        {
+          "ingrediente_id": "aguacate",
+          "necesita": 11.25,
+          "tiene": 10,
+          "comprar": 5,
+          "costo": 12500
+        },
+        {
+          "ingrediente_id": "masa-maiz",
+          "necesita": 4500,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 12000
+        },
+        {
+          "ingrediente_id": "leche",
+          "necesita": 8250,
+          "tiene": 8000,
+          "comprar": 2000,
+          "costo": 8400
+        },
+        {
+          "ingrediente_id": "tomate",
+          "necesita": 4030,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 8000
+        }
+      ],
+      "sobrantes": [
+        {
+          "ingrediente_id": "ahuyama",
+          "sobra": 2850,
+          "vence_en_dias": 2,
+          "plato_sugerido": "crema-ahuyama"
+        }
+      ],
+      "acciones": [
+        {
+          "tipo": "comprar",
+          "ref": "res",
+          "que": "Compra carne de res",
+          "cuanto": "9 kg · $288.000",
+          "por_que": "Para carne asada, bandeja paisa y almuerzo corriente necesitas 13,5 kg y tienes 6 kg."
+        },
+        {
+          "tipo": "promocionar",
+          "ref": "crema-ahuyama",
+          "que": "Ofrece crema de ahuyama como plato del día",
+          "cuanto": "11 porciones extra",
+          "por_que": "Te sobran 2,9 kg de ahuyama y se daña en 2 días."
+        },
+        {
+          "tipo": "preparar",
+          "ref": "sancocho",
+          "que": "Prepara más sancocho de gallina",
+          "cuanto": "30 porciones",
+          "por_que": "Un viernes normal se venden 13; festivo +40%, lluvia +60%."
+        },
+        {
+          "tipo": "comprar",
+          "ref": "pollo",
+          "que": "Compra pollo",
+          "cuanto": "17 kg · $238.000",
+          "por_que": "Para pollo asado, arroz con pollo y ajiaco necesitas 23,5 kg y tienes 9 kg."
+        },
+        {
+          "tipo": "alerta",
+          "ref": "corriente",
+          "que": "Prepara menos almuerzo corriente",
+          "cuanto": "30 porciones",
+          "por_que": "Un viernes normal se venden 50; festivo −40%."
+        }
+      ],
+      "totales": {
+        "porciones": 329,
+        "ingresos": 5739000,
+        "costo_compras": 947400
+      },
+      "redactado_por": "plantilla"
+    }
+  }
+]

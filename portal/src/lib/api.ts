@@ -1,0 +1,155 @@
+// Cliente de la API de PreB. Si no hay VITE_API_URL, el portal funciona en modo demo:
+// calcula el plan en el navegador con los datos simulados, con la misma lógica que el backend.
+import { INGREDIENTES, PLATOS } from '../data/demo'
+import { cantidad, calcularPlan, fechaLarga, pesos, porciones } from './plan'
+import type { Escenario, Ingrediente, MensajeChat, Plan, Plato } from './types'
+
+const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
+const CLAVE = import.meta.env.VITE_API_KEY as string | undefined
+
+export const MODO: 'api' | 'demo' = URL_API ? 'api' : 'demo'
+export const API_URL = URL_API ?? 'https://<id>.execute-api.us-east-2.amazonaws.com/v1'
+export const API_KEY = CLAVE ?? ''
+
+const TIEMPO_MAX_MS = 25000
+
+async function llamar<T>(ruta: string, init?: RequestInit): Promise<T> {
+  const control = new AbortController()
+  const reloj = setTimeout(() => control.abort(), TIEMPO_MAX_MS)
+  try {
+    const r = await fetch(`${URL_API}${ruta}`, {
+      ...init,
+      signal: control.signal,
+      headers: { 'content-type': 'application/json', 'x-api-key': CLAVE ?? '', ...(init?.headers ?? {}) },
+    })
+    if (!r.ok) {
+      const texto = await r.text()
+      let detalle = texto
+      try { detalle = (JSON.parse(texto) as { error?: string; message?: string }).error ?? (JSON.parse(texto) as { message?: string }).message ?? texto } catch { /* no era JSON */ }
+      throw new Error(`La API respondió ${r.status}: ${detalle.slice(0, 300)}`)
+    }
+    return (await r.json()) as T
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new Error('La API tardó demasiado en responder. Intenta de nuevo.')
+    if (e instanceof TypeError) throw new Error('No se pudo conectar con la API. Revisa tu conexión.')
+    throw e
+  } finally {
+    clearTimeout(reloj)
+  }
+}
+
+function qs(e: Escenario): string {
+  const p = new URLSearchParams({ date: e.fecha })
+  p.set('lluvia', String(e.lluvia))
+  p.set('festivo', String(e.festivo))
+  p.set('quincena', String(e.quincena))
+  return p.toString()
+}
+
+// Inventario en memoria para el modo demo (se pierde al recargar).
+let inventarioDemo: Ingrediente[] = INGREDIENTES.map((i) => ({ ...i }))
+
+export async function obtenerPlatos(): Promise<Plato[]> {
+  if (MODO === 'demo') return PLATOS
+  return (await llamar<{ dishes: Plato[] }>('/dishes')).dishes
+}
+
+export async function obtenerInventario(): Promise<Ingrediente[]> {
+  if (MODO === 'demo') return inventarioDemo.map((i) => ({ ...i }))
+  return (await llamar<{ inventory: Ingrediente[] }>('/inventory')).inventory
+}
+
+export async function guardarInventario(items: Ingrediente[]): Promise<void> {
+  if (MODO === 'demo') {
+    inventarioDemo = items.map((i) => ({ ...i }))
+    return
+  }
+  const limpio = (n: number) => (Number.isFinite(n) && n >= 0 ? n : 0)
+  await llamar('/inventory', {
+    method: 'PUT',
+    body: JSON.stringify({
+      items: items.map(({ id, stock, vence_en_dias }) => ({ id, stock: limpio(stock), vence_en_dias: limpio(vence_en_dias) })),
+    }),
+  })
+}
+
+export async function obtenerPlan(esc: Escenario, platos: Plato[], inv: Ingrediente[]): Promise<Plan> {
+  if (MODO === 'demo') return calcularPlan(platos, inv, esc)
+  return llamar<Plan>(`/recommendations?${qs(esc)}`)
+}
+
+export async function preguntar(historial: MensajeChat[], esc: Escenario, plan: Plan,
+  platos: Plato[], inv: Ingrediente[]): Promise<string> {
+  if (MODO === 'api') {
+    try {
+      const r = await llamar<{ answer: string }>('/chat', {
+        method: 'POST',
+        body: JSON.stringify({ message: historial[historial.length - 1].texto, history: historial.slice(-7), scenario: esc }),
+      })
+      if (typeof r.answer === 'string' && r.answer.trim()) return r.answer
+    } catch (e) {
+      // Si Bedrock no responde, se contesta con los números del plan que ya tenemos.
+      return `${respuestaDemo(historial[historial.length - 1].texto, plan, platos, inv)}\n\n(El asistente de IA no respondió; esta respuesta sale directo del plan. ${(e as Error).message})`
+    }
+    return respuestaDemo(historial[historial.length - 1].texto, plan, platos, inv)
+  }
+  return respuestaDemo(historial[historial.length - 1].texto, plan, platos, inv)
+}
+
+// ---- Respuestas del chat en modo demo (sin Bedrock): usan solo los números del plan ----
+function normalizar(s: string): string {
+  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+}
+
+// Palabra completa (con plural simple): evita que "sal" coincida con "salida".
+function tienePalabra(q: string, palabra: string): boolean {
+  const p = palabra.replace(/[^a-z0-9]/g, '')
+  return p.length > 0 && new RegExp(`\\b${p}(s|es)?\\b`).test(q)
+}
+
+function respuestaDemo(pregunta: string, plan: Plan, platos: Plato[], inv: Ingrediente[]): string {
+  const q = normalizar(pregunta)
+  const ing = inv.find((i) => tienePalabra(q, normalizar(i.nombre).split(' ')[0]) || tienePalabra(q, normalizar(i.id)))
+  const dia = fechaLarga(plan.escenario.fecha)
+
+  if (ing) {
+    const compra = plan.compras.find((c) => c.ingrediente_id === ing.id)
+    const sob = plan.sobrantes.find((s) => s.ingrediente_id === ing.id)
+    const usan = platos.filter((p) => p.receta.some((l) => l.ingrediente_id === ing.id))
+    if (compra) {
+      return `Para el ${dia} te falta ${ing.nombre.toLowerCase()}: necesitas ${cantidad(compra.necesita, ing.unidad)} y tienes ${cantidad(compra.tiene, ing.unidad)}. Compra ${cantidad(compra.comprar, ing.unidad)} (unos ${pesos(compra.costo)}).`
+    }
+    if (sob) {
+      const plato = platos.find((p) => p.id === sob.plato_sugerido)
+      return `Te sobran ${cantidad(sob.sobra, ing.unidad)} de ${ing.nombre.toLowerCase()} y se daña${sob.vence_en_dias <= 1 ? ' mañana' : ` en ${sob.vence_en_dias} días`}. ${plato ? `Sácalo como ${plato.nombre.toLowerCase()} del día, con un precio de promoción.` : 'Úsalo en el menú del día.'}`
+    }
+    return `Con lo que tienes de ${ing.nombre.toLowerCase()} (${cantidad(ing.stock, ing.unidad)}) alcanza para el ${dia}. Lo usan ${usan.map((p) => p.nombre.toLowerCase()).join(', ') || 'ningún plato'}.`
+  }
+  if (q.includes('compr')) {
+    if (!plan.compras.length) return `Para el ${dia} no necesitas comprar nada: el inventario alcanza.`
+    return `Para el ${dia} compra: ${plan.compras.map((c) => {
+      const i = inv.find((x) => x.id === c.ingrediente_id)!
+      return `${cantidad(c.comprar, i.unidad)} de ${i.nombre.toLowerCase()}`
+    }).join(', ')}. Total aproximado: ${pesos(plan.totales.costo_compras)}.`
+  }
+  if (q.includes('sobr') || /\bdan/.test(q) || q.includes('venc') || q.includes('promo')) {
+    if (!plan.sobrantes.length) return `No hay ingredientes a punto de dañarse que sobren para el ${dia}.`
+    return plan.sobrantes.map((s) => {
+      const i = inv.find((x) => x.id === s.ingrediente_id)!
+      const p = platos.find((x) => x.id === s.plato_sugerido)
+      return `Sobran ${cantidad(s.sobra, i.unidad)} de ${i.nombre.toLowerCase()}${p ? `: promociona ${p.nombre.toLowerCase()}` : ''}.`
+    }).join(' ')
+  }
+  const plato = platos.find((p) => tienePalabra(q, normalizar(p.nombre).split(' ')[0]))
+  if (plato || q.includes('prepar') || q.includes('cuant')) {
+    const lista = plato ? plan.pronostico.filter((p) => p.plato_id === plato.id) : [...plan.pronostico].sort((a, b) => b.unidades - a.unidades).slice(0, 5)
+    return `Para el ${dia}: ${lista.map((p) => {
+      const pl = platos.find((x) => x.id === p.plato_id)!
+      return `${pl.nombre.toLowerCase()} ${porciones(p.unidades)} (entre ${p.minimo} y ${p.maximo})`
+    }).join('; ')}.`
+  }
+  if (q.includes('llu') || q.includes('festiv') || q.includes('quincen')) {
+    return 'Usa los interruptores de "¿Y si…?" en el Panel del día: el plan se recalcula al instante con lluvia, festivo o quincena.'
+  }
+  return `Puedo responder sobre compras, sobrantes, cuánto preparar o un ingrediente (por ejemplo: "¿qué hago con el pollo?"). Para el ${dia} se esperan ${porciones(plan.totales.porciones)}.`
+}

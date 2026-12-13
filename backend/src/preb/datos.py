@@ -1,0 +1,147 @@
+"""Acceso a DynamoDB. Esquema en docs/datos.md."""
+from __future__ import annotations
+
+import os
+from decimal import Decimal
+
+import boto3
+from boto3.dynamodb.conditions import Key
+
+_db = boto3.resource("dynamodb")
+
+T_PLATOS = os.environ.get("TABLA_PLATOS", "preb-platos")
+T_INVENTARIO = os.environ.get("TABLA_INVENTARIO", "preb-inventario")
+T_PREDICCIONES = os.environ.get("TABLA_PREDICCIONES", "preb-predicciones")
+T_VENTAS = os.environ.get("TABLA_VENTAS", "preb-ventas")
+T_CLIENTES = os.environ.get("TABLA_CLIENTES", "preb-clientes")
+RESTAURANTE_DEMO = os.environ.get("RESTAURANTE_DEMO", "rest-001")
+
+
+def a_python(v):
+    """DynamoDB devuelve Decimal; el resto del código trabaja con int y float."""
+    if isinstance(v, list):
+        return [a_python(x) for x in v]
+    if isinstance(v, dict):
+        return {k: a_python(x) for k, x in v.items()}
+    if isinstance(v, Decimal):
+        return int(v) if v == v.to_integral_value() else float(v)
+    return v
+
+
+def a_dynamo(v):
+    if isinstance(v, list):
+        return [a_dynamo(x) for x in v]
+    if isinstance(v, dict):
+        return {k: a_dynamo(x) for k, x in v.items()}
+    if isinstance(v, float):
+        return Decimal(str(v))
+    return v
+
+
+def _consultar(tabla: str, restaurante_id: str, prefijo: str | None = None) -> list[dict]:
+    cond = Key("restaurante_id").eq(restaurante_id)
+    if prefijo:
+        cond = cond & Key("sk").begins_with(prefijo)
+    t = _db.Table(tabla)
+    items, kwargs = [], {"KeyConditionExpression": cond}
+    while True:
+        r = t.query(**kwargs)
+        items += r["Items"]
+        if "LastEvaluatedKey" not in r:
+            return a_python(items)
+        kwargs["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+
+
+_clientes: dict[str, str] = {}
+
+
+def restaurante_de_clave(api_key_id: str | None) -> str:
+    """Cada clave de API pertenece a un restaurante (tabla preb-clientes). Sin registro: el de la demo.
+
+    Solo se guarda en memoria la respuesta que salió de la tabla; si DynamoDB falló un momento
+    no se recuerda el restaurante de la demo para esa clave.
+    """
+    if not api_key_id:
+        return RESTAURANTE_DEMO
+    if api_key_id in _clientes:
+        return _clientes[api_key_id]
+    try:
+        item = _db.Table(T_CLIENTES).get_item(Key={"api_key_id": api_key_id}).get("Item")
+    except Exception:  # noqa: BLE001 - si la tabla no existe se usa la demo
+        return RESTAURANTE_DEMO
+    rest = item["restaurante_id"] if item else RESTAURANTE_DEMO
+    if len(_clientes) < 256:
+        _clientes[api_key_id] = rest
+    return rest
+
+
+def _num(v, defecto: float) -> float:
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else defecto
+
+
+def platos(restaurante_id: str) -> list[dict]:
+    salida = []
+    for it in _consultar(T_PLATOS, restaurante_id):
+        if "receta" not in it:  # registros de prueba sin receta (p. ej. el de Explore AWS)
+            continue
+        it["id"] = it.pop("plato_id")
+        it.pop("restaurante_id", None)
+        # Valores por defecto para que un registro incompleto no tumbe el plan.
+        it.setdefault("nombre", it["id"])
+        it["precio"] = _num(it.get("precio"), 0)
+        it["base"] = _num(it.get("base"), 0)
+        efectos = it.get("efectos") if isinstance(it.get("efectos"), dict) else {}
+        it["efectos"] = {k: _num(efectos.get(k), 1) for k in ("lluvia", "festivo", "quincena", "fin_de_semana")}
+        it["receta"] = [{"ingrediente_id": l["ingrediente_id"], "cantidad": _num(l.get("cantidad"), 0)}
+                        for l in (it["receta"] if isinstance(it["receta"], list) else [])
+                        if isinstance(l, dict) and "ingrediente_id" in l]
+        salida.append(it)
+    return sorted(salida, key=lambda p: (-p["base"], p["id"]))
+
+
+def inventario(restaurante_id: str) -> list[dict]:
+    salida = []
+    for it in _consultar(T_INVENTARIO, restaurante_id):
+        it["id"] = it.pop("ingrediente_id")
+        it.pop("restaurante_id", None)
+        it.setdefault("nombre", it["id"])
+        if it.get("unidad") not in ("g", "ml", "und"):
+            it["unidad"] = "und"
+        it["stock"] = max(0, _num(it.get("stock"), 0))
+        it["vence_en_dias"] = _num(it.get("vence_en_dias"), 99)
+        it["costo"] = _num(it.get("costo"), 0)
+        it["compra_minima"] = _num(it.get("compra_minima"), 1) or 1
+        salida.append(it)
+    return sorted(salida, key=lambda i: (i["nombre"], i["id"]))
+
+
+def actualizar_inventario(restaurante_id: str, cambios: list[dict]) -> None:
+    t = _db.Table(T_INVENTARIO)
+    for c in cambios:
+        t.update_item(
+            Key={"restaurante_id": restaurante_id, "ingrediente_id": c["id"]},
+            UpdateExpression="SET stock = :s, vence_en_dias = :v",
+            ConditionExpression="attribute_exists(ingrediente_id)",
+            ExpressionAttributeValues={":s": a_dynamo(c["stock"]), ":v": int(c["vence_en_dias"])},
+        )
+
+
+def predicciones(restaurante_id: str, fecha: str) -> dict[str, float]:
+    """Predicción de SageMaker guardada por el proceso nocturno: {plato_id: unidades}."""
+    try:
+        items = _consultar(T_PREDICCIONES, restaurante_id, f"{fecha}#")
+    except Exception:  # noqa: BLE001 - todavía no hay predicciones: se usa el modelo base
+        return {}
+    return {it["plato_id"]: max(0, it["unidades"]) for it in items
+            if isinstance(it.get("unidades"), (int, float)) and "plato_id" in it}
+
+
+def guardar_ventas(restaurante_id: str, fecha: str, items: list[dict]) -> int:
+    # overwrite_by_pkeys: si el mismo plato viene dos veces en la tanda, gana el último (DynamoDB lo rechazaría).
+    with _db.Table(T_VENTAS).batch_writer(overwrite_by_pkeys=["restaurante_id", "sk"]) as w:
+        for it in items:
+            w.put_item(Item={
+                "restaurante_id": restaurante_id, "sk": f"{fecha}#{it['plato_id']}",
+                "fecha": fecha, "plato_id": it["plato_id"], "unidades": int(it["unidades"]),
+            })
+    return len(items)

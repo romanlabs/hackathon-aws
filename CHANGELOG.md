@@ -1,0 +1,21 @@
+# Registro de cambios
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico.
+
+## [Sin publicar]
+
+## [0.1.0] - 2026-12-13
+
+### Agregado
+
+- Portal en React + Vite + TypeScript con panel, inventario, chat y vista para desarrolladores, alojado en AWS Amplify.
+- Simulador "¿Y si…?" (lluvia, festivo y quincena) que recalcula el plan en vivo.
+- Modo demo del portal sin backend.
+- API REST `/v1` en API Gateway y Lambda (Python 3.13): `/forecast`, `/recommendations`, `/chat`, `/inventory`, `/dishes` y `/sales`.
+- Claves de API y planes de uso Gratis (1.000 solicitudes al mes) y Pro (50.000).
+- Tablas de DynamoDB, Cognito e infraestructura con AWS SAM (stack `preb`).
+- Pronóstico con XGBoost 1.7-1 en SageMaker y predicción por lotes con Batch Transform (MAE de validación de 4,07 porciones).
+- Redacción y chat con Amazon Bedrock (Nova Lite) con validación de que no invente números.
+- Pruebas sin AWS del plan y de las rutas de la Lambda.
+- Documentación: arquitectura, API, modelo, datos, despliegue, seguridad y decisiones (ADR).
+- Archivos del repositorio: CONTRIBUTING, SECURITY, `.editorconfig`, `.gitattributes`, Makefile y CI en GitHub Actions.

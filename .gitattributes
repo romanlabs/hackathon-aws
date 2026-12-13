@@ -1,0 +1,8 @@
+# Normaliza el fin de línea a LF en el repositorio.
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary

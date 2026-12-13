@@ -1,0 +1,233 @@
+// Cálculo del plan del día. Las cantidades salen siempre de aquí (código), nunca de la IA:
+// la IA solo redacta el texto a partir de estos números.
+// El backend tiene la misma lógica en backend/src/preb/plan.py.
+import type {
+  Accion, Compra, Escenario, Ingrediente, Plan, Plato, Pronostico, Sobrante,
+} from './types'
+
+// Venta relativa por día de la semana (0 = domingo).
+export const FACTOR_DIA = [1.0, 0.85, 0.9, 0.95, 1.0, 1.1, 1.0]
+export const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+  'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+// Festivos de Colombia cercanos a la fecha del hackathon.
+export const FESTIVOS = new Set(['2026-12-08', '2026-12-25', '2027-01-01', '2027-01-11'])
+
+const MARGEN = 1.1 // se compra 10% por encima de lo pronosticado
+const RANGO = 0.15 // el pronóstico tiene un error típico de ±15%
+
+export function parseFecha(fecha: string): Date {
+  const [a, m, d] = fecha.split('-').map(Number)
+  return new Date(a, m - 1, d)
+}
+
+export function aISO(f: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${f.getFullYear()}-${p(f.getMonth() + 1)}-${p(f.getDate())}`
+}
+
+// "Mañana" siempre en hora de Colombia (UTC-5, sin horario de verano), sin importar la zona del navegador.
+export function manana(hoy = new Date()): string {
+  const c = new Date(hoy.getTime() - 5 * 3600 * 1000)
+  c.setUTCDate(c.getUTCDate() + 1)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${c.getUTCFullYear()}-${p(c.getUTCMonth() + 1)}-${p(c.getUTCDate())}`
+}
+
+export function fechaLarga(fecha: string): string {
+  const f = parseFecha(fecha)
+  return `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`
+}
+
+// Días de pago en Colombia: alrededor del 15 y del 30.
+export function esQuincena(fecha: string): boolean {
+  const d = parseFecha(fecha).getDate()
+  return [14, 15, 16, 29, 30, 31, 1].includes(d)
+}
+
+export function escenarioPorDefecto(fecha: string): Escenario {
+  return { fecha, lluvia: false, festivo: FESTIVOS.has(fecha), quincena: esQuincena(fecha) }
+}
+
+function pct(f: number): string {
+  const v = Math.round((f - 1) * 100)
+  return `${v >= 0 ? '+' : '−'}${Math.abs(v)}%`
+}
+
+export function pronosticar(platos: Plato[], esc: Escenario): Pronostico[] {
+  const dia = parseFecha(esc.fecha).getDay()
+  const finde = dia === 0 || dia === 6
+  return platos.map((p) => {
+    let normal = p.base * FACTOR_DIA[dia]
+    const motivos: string[] = []
+    if (FACTOR_DIA[dia] !== 1) motivos.push(`${DIAS[dia]} ${pct(FACTOR_DIA[dia])}`)
+    if (finde) {
+      normal *= p.efectos.fin_de_semana
+      if (p.efectos.fin_de_semana !== 1) motivos.push(`fin de semana ${pct(p.efectos.fin_de_semana)}`)
+    }
+    let f = 1
+    const aplica = (activo: boolean, factor: number, nombre: string) => {
+      if (!activo || factor === 1) return
+      f *= factor
+      motivos.push(`${nombre} ${pct(factor)}`)
+    }
+    aplica(esc.festivo, p.efectos.festivo, 'festivo')
+    aplica(esc.quincena, p.efectos.quincena, 'quincena')
+    aplica(esc.lluvia, p.efectos.lluvia, 'lluvia')
+    const unidades = Math.round(normal * f)
+    return {
+      plato_id: p.id,
+      unidades,
+      minimo: Math.max(0, Math.floor(unidades * (1 - RANGO))),
+      maximo: Math.ceil(unidades * (1 + RANGO)),
+      normal: Math.round(normal),
+      motivos,
+    }
+  })
+}
+
+export function porciones(n: number): string {
+  return `${n} ${n === 1 ? 'porción' : 'porciones'}`
+}
+
+export function cantidad(valor: number, unidad: Ingrediente['unidad']): string {
+  const n = (x: number, dec = 1) =>
+    x.toLocaleString('es-CO', { maximumFractionDigits: dec, minimumFractionDigits: 0 })
+  const grande = Math.round(valor) >= 1000 // 999,6 g se muestra como 1 kg, no como "1.000 g"
+  if (unidad === 'g') return grande ? `${n(valor / 1000)} kg` : `${n(valor, 0)} g`
+  if (unidad === 'ml') return grande ? `${n(valor / 1000)} L` : `${n(valor, 0)} ml`
+  const u = Math.ceil(valor)
+  return `${u} ${u === 1 ? 'unidad' : 'unidades'}`
+}
+
+export function pesos(v: number): string {
+  return '$' + Math.round(v).toLocaleString('es-CO')
+}
+
+function costoDe(ing: Ingrediente, cant: number): number {
+  return ing.unidad === 'und' ? cant * ing.costo : (cant / 1000) * ing.costo
+}
+
+function lista(nombres: string[]): string {
+  if (nombres.length <= 1) return nombres.join('')
+  return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
+}
+
+export function calcularPlan(platos: Plato[], ingredientes: Ingrediente[], esc: Escenario): Plan {
+  const pronostico = pronosticar(platos, esc)
+  const porPlato = new Map(pronostico.map((p) => [p.plato_id, p]))
+  const ingPorId = new Map(ingredientes.map((i) => [i.id, i]))
+  const platoPorId = new Map(platos.map((p) => [p.id, p]))
+
+  // Necesidad por ingrediente = Σ porciones × cantidad por porción
+  const necesidad = new Map<string, number>()
+  const usadoPor = new Map<string, { plato: Plato; uso: number }[]>()
+  for (const p of platos) {
+    const u = porPlato.get(p.id)!.unidades
+    for (const l of p.receta) {
+      necesidad.set(l.ingrediente_id, (necesidad.get(l.ingrediente_id) ?? 0) + u * l.cantidad)
+      const arr = usadoPor.get(l.ingrediente_id) ?? []
+      arr.push({ plato: p, uso: u * l.cantidad })
+      usadoPor.set(l.ingrediente_id, arr)
+    }
+  }
+
+  const compras: Compra[] = []
+  const sobrantes: Sobrante[] = []
+  for (const ing of ingredientes) {
+    const nec = necesidad.get(ing.id) ?? 0
+    const falta = nec * MARGEN - ing.stock
+    if (falta > 0) {
+      const paso = ing.compra_minima > 0 ? ing.compra_minima : 1
+      const comprar = Math.ceil(falta / paso) * paso
+      compras.push({ ingrediente_id: ing.id, necesita: nec, tiene: ing.stock, comprar, costo: costoDe(ing, comprar) })
+    } else if (ing.vence_en_dias <= 2 && ing.stock - nec > 0) {
+      const sobra = ing.stock - nec
+      // Plato que más aprovecha el ingrediente por porción
+      const candidatos = platos
+        .filter((p) => cantPor(p, ing.id) > 0)
+        .sort((a, b) => cantPor(b, ing.id) - cantPor(a, ing.id))
+      // Solo vale la pena promocionar si alcanza para al menos 3 porciones extra
+      if (candidatos[0] && sobra / cantPor(candidatos[0], ing.id) >= 3) {
+        sobrantes.push({
+          ingrediente_id: ing.id, sobra, vence_en_dias: ing.vence_en_dias,
+          plato_sugerido: candidatos[0]?.id ?? null,
+        })
+      }
+    }
+  }
+  compras.sort((a, b) => b.costo - a.costo)
+  sobrantes.sort((a, b) => costoDe(ingPorId.get(b.ingrediente_id)!, b.sobra) - costoDe(ingPorId.get(a.ingrediente_id)!, a.sobra))
+
+  // ---- Acciones: máximo 5, en orden de importancia ----
+  const dia = DIAS[parseFecha(esc.fecha).getDay()]
+  const comprarAcc: Accion[] = compras.slice(0, 3).map((c) => {
+    const ing = ingPorId.get(c.ingrediente_id)!
+    const platosQueUsan = (usadoPor.get(ing.id) ?? []).sort((a, b) => b.uso - a.uso).slice(0, 3)
+      .map((x) => x.plato.nombre.toLowerCase())
+    return {
+      tipo: 'comprar', ref: ing.id,
+      que: `Compra ${ing.nombre.toLowerCase()}`,
+      cuanto: `${cantidad(c.comprar, ing.unidad)} · ${pesos(c.costo)}`,
+      por_que: `Para ${lista(platosQueUsan)} necesitas ${cantidad(c.necesita, ing.unidad)} y tienes ${cantidad(c.tiene, ing.unidad)}.`,
+    }
+  })
+  const promoAcc: Accion[] = sobrantes.slice(0, 2).map((s) => {
+    const ing = ingPorId.get(s.ingrediente_id)!
+    const plato = s.plato_sugerido ? platoPorId.get(s.plato_sugerido)! : null
+    const porcionesExtra = plato ? Math.floor(s.sobra / cantPor(plato, ing.id)) : 0
+    const vence = s.vence_en_dias <= 0 ? 'se daña hoy' : s.vence_en_dias === 1 ? 'se daña mañana' : `se daña en ${s.vence_en_dias} días`
+    return {
+      tipo: 'promocionar', ref: plato?.id ?? ing.id,
+      que: plato ? `Ofrece ${plato.nombre.toLowerCase()} como plato del día` : `Aprovecha ${ing.nombre.toLowerCase()}`,
+      cuanto: plato ? `${porcionesExtra} ${porcionesExtra === 1 ? 'porción extra' : 'porciones extra'}` : cantidad(s.sobra, ing.unidad),
+      por_que: `Te sobran ${cantidad(s.sobra, ing.unidad)} de ${ing.nombre.toLowerCase()} y ${vence}.`,
+    }
+  })
+  const cambios = pronostico
+    .filter((p) => p.normal > 0)
+    .map((p) => ({ p, r: p.unidades / p.normal, plata: (p.unidades - p.normal) * platoPorId.get(p.plato_id)!.precio }))
+    .sort((a, b) => b.plata - a.plata)
+  const prepAcc: Accion[] = []
+  const subida = cambios.find((c) => c.r >= 1.2)
+  if (subida) {
+    const plato = platoPorId.get(subida.p.plato_id)!
+    prepAcc.push({
+      tipo: 'preparar', ref: plato.id,
+      que: `Prepara más ${plato.nombre.toLowerCase()}`,
+      cuanto: porciones(subida.p.unidades),
+      por_que: `Un ${dia} normal se venden ${subida.p.normal}; ${subida.p.motivos.filter((m) => !m.startsWith(dia)).join(', ')}.`,
+    })
+  }
+  const bajada = [...cambios].reverse().find((c) => c.r <= 0.8)
+  if (bajada) {
+    const plato = platoPorId.get(bajada.p.plato_id)!
+    prepAcc.push({
+      tipo: 'alerta', ref: plato.id,
+      que: `Prepara menos ${plato.nombre.toLowerCase()}`,
+      cuanto: porciones(bajada.p.unidades),
+      por_que: `Un ${dia} normal se venden ${bajada.p.normal}; ${bajada.p.motivos.filter((m) => !m.startsWith(dia)).join(', ')}.`,
+    })
+  }
+  const orden = [comprarAcc[0], promoAcc[0], prepAcc[0], comprarAcc[1], prepAcc[1], promoAcc[1], comprarAcc[2]]
+  const acciones = orden.filter(Boolean).slice(0, 5) as Accion[]
+
+  return {
+    escenario: esc,
+    pronostico,
+    compras,
+    sobrantes,
+    acciones,
+    totales: {
+      porciones: pronostico.reduce((s, p) => s + p.unidades, 0),
+      ingresos: pronostico.reduce((s, p) => s + p.unidades * platoPorId.get(p.plato_id)!.precio, 0),
+      costo_compras: compras.reduce((s, c) => s + c.costo, 0),
+    },
+    redactado_por: 'plantilla',
+  }
+}
+
+function cantPor(p: Plato, ingId: string): number {
+  return p.receta.find((l) => l.ingrediente_id === ingId)?.cantidad ?? 0
+}
