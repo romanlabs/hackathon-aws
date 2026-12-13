@@ -1,0 +1,223 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  PreB - API de pronóstico de demanda para restaurantes.
+  API Gateway (claves y planes de uso Gratis y Pro) + Lambda + DynamoDB + Bedrock + Cognito.
+
+Parameters:
+  TablaPlatos:
+    Type: String
+    Default: preb-platos
+    Description: Tabla de platos que ya existe (la creó Sergio en Explore AWS). Clave restaurante_id + plato_id.
+  ModeloBedrock:
+    Type: String
+    Default: us.amazon.nova-lite-v1:0
+    Description: ID del modelo o perfil de inferencia de Bedrock.
+  OrigenPortal:
+    Type: String
+    Default: '*'
+    Description: Dominio del portal en Amplify para CORS (por ejemplo https://main.xxxx.amplifyapp.com).
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Timeout: 29
+    MemorySize: 512
+    Architectures: [arm64]
+
+Resources:
+  # ---------- Datos ----------
+  TablaInventario:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: preb-inventario
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: restaurante_id, AttributeType: S }
+        - { AttributeName: ingrediente_id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: restaurante_id, KeyType: HASH }
+        - { AttributeName: ingrediente_id, KeyType: RANGE }
+
+  TablaPredicciones:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: preb-predicciones
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: restaurante_id, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: restaurante_id, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expira, Enabled: true }
+
+  TablaVentas:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: preb-ventas
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: restaurante_id, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: restaurante_id, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  TablaClientes:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: preb-clientes
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: api_key_id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: api_key_id, KeyType: HASH }
+
+  # ---------- API ----------
+  Api:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: preb-api
+      StageName: v1
+      Auth:
+        ApiKeyRequired: true
+        AddApiKeyRequiredToCorsPreflight: false
+      Cors:
+        AllowOrigin: !Sub "'${OrigenPortal}'"
+        AllowHeaders: "'content-type,x-api-key,authorization'"
+        AllowMethods: "'GET,POST,PUT,OPTIONS'"
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${OrigenPortal}'"
+              Access-Control-Allow-Headers: "'content-type,x-api-key,authorization'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${OrigenPortal}'"
+
+  FuncionApi:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: preb-api
+      CodeUri: src/
+      Handler: preb.app.manejar
+      Description: Rutas /v1 de PreB
+      Environment:
+        Variables:
+          TABLA_PLATOS: !Ref TablaPlatos
+          TABLA_INVENTARIO: !Ref TablaInventario
+          TABLA_PREDICCIONES: !Ref TablaPredicciones
+          TABLA_VENTAS: !Ref TablaVentas
+          TABLA_CLIENTES: !Ref TablaClientes
+          MODELO_BEDROCK: !Ref ModeloBedrock
+          CORS_ORIGEN: !Ref OrigenPortal
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref TablaPlatos }
+        - DynamoDBCrudPolicy: { TableName: !Ref TablaInventario }
+        - DynamoDBReadPolicy: { TableName: !Ref TablaPredicciones }
+        - DynamoDBCrudPolicy: { TableName: !Ref TablaVentas }
+        - DynamoDBReadPolicy: { TableName: !Ref TablaClientes }
+        - Statement:
+            - Effect: Allow
+              Action: [bedrock:InvokeModel]
+              Resource:
+                - arn:aws:bedrock:*::foundation-model/*
+                - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*
+      Events:
+        Forecast: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /forecast, Method: GET } }
+        Recommendations: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /recommendations, Method: GET } }
+        Chat: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /chat, Method: POST } }
+        InventoryGet: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /inventory, Method: GET } }
+        InventoryPut: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /inventory, Method: PUT } }
+        Dishes: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /dishes, Method: GET } }
+        Sales: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /sales, Method: POST } }
+
+  # ---------- Planes de uso (topes por cliente) ----------
+  PlanGratis:
+    Type: AWS::ApiGateway::UsagePlan
+    DependsOn: Apiv1Stage
+    Properties:
+      UsagePlanName: preb-gratis
+      Description: 1.000 solicitudes al mes, 5 por segundo
+      ApiStages: [{ ApiId: !Ref Api, Stage: v1 }]
+      Quota: { Limit: 1000, Period: MONTH }
+      Throttle: { RateLimit: 5, BurstLimit: 10 }
+
+  PlanPro:
+    Type: AWS::ApiGateway::UsagePlan
+    DependsOn: Apiv1Stage
+    Properties:
+      UsagePlanName: preb-pro
+      Description: 50.000 solicitudes al mes, 50 por segundo
+      ApiStages: [{ ApiId: !Ref Api, Stage: v1 }]
+      Quota: { Limit: 50000, Period: MONTH }
+      Throttle: { RateLimit: 50, BurstLimit: 100 }
+
+  # Clave del portal de la demo (restaurante rest-001) en el plan Pro
+  ClaveDemo:
+    Type: AWS::ApiGateway::ApiKey
+    DependsOn: Apiv1Stage
+    Properties:
+      Name: preb-demo-portal
+      Enabled: true
+
+  ClaveDemoEnPro:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref ClaveDemo
+      KeyType: API_KEY
+      UsagePlanId: !Ref PlanPro
+
+  # Clave de ejemplo para un desarrollador externo en el plan Gratis
+  ClaveGratis:
+    Type: AWS::ApiGateway::ApiKey
+    DependsOn: Apiv1Stage
+    Properties:
+      Name: preb-dev-gratis
+      Enabled: true
+
+  ClaveGratisEnGratis:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref ClaveGratis
+      KeyType: API_KEY
+      UsagePlanId: !Ref PlanGratis
+
+  # ---------- Inicio de sesión del portal ----------
+  Usuarios:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: preb-usuarios
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      Policies:
+        PasswordPolicy: { MinimumLength: 8, RequireLowercase: true, RequireNumbers: true, RequireUppercase: false, RequireSymbols: false }
+
+  ClientePortal:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: preb-portal
+      UserPoolId: !Ref Usuarios
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+
+Outputs:
+  UrlApi:
+    Description: VITE_API_URL del portal
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/v1
+  IdClaveDemo:
+    Description: "Ver el valor con: aws apigateway get-api-key --api-key <id> --include-value"
+    Value: !Ref ClaveDemo
+  IdClaveGratis:
+    Value: !Ref ClaveGratis
+  CognitoUserPoolId:
+    Description: VITE_COGNITO_USER_POOL_ID
+    Value: !Ref Usuarios
+  CognitoClientId:
+    Description: VITE_COGNITO_CLIENT_ID
+    Value: !Ref ClientePortal

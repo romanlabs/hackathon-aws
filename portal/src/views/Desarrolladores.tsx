@@ -1,0 +1,94 @@
+import { useState } from 'react'
+import { API_KEY, API_URL, MODO } from '../lib/api'
+import { manana } from '../lib/plan'
+
+const ENDPOINTS = [
+  ['GET', '/forecast?date=', 'Predicción por plato para una fecha (acepta lluvia, festivo y quincena para simular)'],
+  ['GET', '/recommendations?date=', 'Plan del día: compras, preparación, sobrantes y hasta 5 acciones'],
+  ['POST', '/chat', 'Pregunta libre al copiloto'],
+  ['GET / PUT', '/inventory', 'Consultar y actualizar el inventario'],
+  ['GET', '/dishes', 'Platos y recetas (gramos por porción)'],
+  ['POST', '/sales', 'Registrar las ventas del día'],
+]
+
+const PLANES = [
+  { id: 'Gratis', precio: '0 USD', items: ['1.000 solicitudes al mes', '5 solicitudes por segundo', 'Pronóstico y recomendaciones'] },
+  { id: 'Pro', precio: 'por definir', items: ['50.000 solicitudes al mes', '50 solicitudes por segundo', 'Chat con el copiloto'] },
+]
+
+export default function Desarrolladores() {
+  const [ver, setVer] = useState(false)
+  const clave = API_KEY || 'TU_CLAVE_DE_API'
+  const oculta = API_KEY ? API_KEY.slice(0, 4) + '•'.repeat(16) + API_KEY.slice(-4) : 'sin clave (modo demo)'
+  const fecha = manana()
+  const curl = `curl "${API_URL}/recommendations?date=${fecha}&lluvia=true" \\\n  -H "x-api-key: ${ver ? clave : 'TU_CLAVE_DE_API'}"`
+  const js = `const r = await fetch(
+  "${API_URL}/forecast?date=${fecha}",
+  { headers: { "x-api-key": process.env.PREB_API_KEY } }
+);
+const { forecast } = await r.json();
+// [{ plato_id: "pollo-asado", unidades: 31, minimo: 26, maximo: 36, ... }]`
+  const py = `import os, requests
+r = requests.get(
+    "${API_URL}/recommendations",
+    params={"date": "${fecha}", "festivo": "true"},
+    headers={"x-api-key": os.environ["PREB_API_KEY"]},
+)
+for accion in r.json()["acciones"]:
+    print(accion["que"], "→", accion["cuanto"])`
+
+  return (
+    <>
+      <div className="encabezado">
+        <div>
+          <h1>Desarrolladores</h1>
+          <p>Agrega el pronóstico de PreB a tu POS, app de domicilios o bot de WhatsApp.</p>
+        </div>
+        <a className="boton secundario" href="/openapi.yaml" download style={{ textDecoration: 'none' }}>Descargar OpenAPI</a>
+      </div>
+
+      <div className="rejilla dos">
+        <section className="tarjeta">
+          <h2>Tu clave de API</h2>
+          <div className="fila mt">
+            <span className="clave">{ver && API_KEY ? API_KEY : oculta}</span>
+            {API_KEY && <button className="boton secundario" onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : 'Mostrar'}</button>}
+            {API_KEY && <button className="boton secundario" onClick={() => navigator.clipboard.writeText(API_KEY)}>Copiar</button>}
+          </div>
+          <p className="peq suave">Va en el encabezado <code>x-api-key</code> de cada solicitud. Base: <code>{API_URL}</code>{MODO === 'demo' && ' (aún sin desplegar)'}</p>
+          <h3 className="mt">Endpoints</h3>
+          <table>
+            <tbody>
+              {ENDPOINTS.map(([m, r, d]) => (
+                <tr key={r}><td><span className="chip">{m}</span></td><td><code>{r}</code></td><td className="peq suave">{d}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        <section className="tarjeta">
+          <h2>Plan de uso</h2>
+          <div className="planes mt">
+            {PLANES.map((p, i) => (
+              <div key={p.id} className={`plan-uso ${i === 0 ? 'actual' : ''}`}>
+                <b>{p.id}</b> <span className="peq suave">{p.precio}</span>
+                {i === 0 && <span className="chip verde" style={{ marginLeft: 6 }}>tu plan</span>}
+                <ul>{p.items.map((x) => <li key={x}>{x}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+          <p className="peq suave">Los topes por cliente los aplica Amazon API Gateway con planes de uso.</p>
+        </section>
+      </div>
+
+      <section className="tarjeta mt">
+        <h2>Ejemplos</h2>
+        <h3 className="mt">curl</h3>
+        <pre className="codigo"><code>{curl}</code></pre>
+        <h3 className="mt">JavaScript</h3>
+        <pre className="codigo"><code>{js}</code></pre>
+        <h3 className="mt">Python</h3>
+        <pre className="codigo"><code>{py}</code></pre>
+      </section>
+    </>
+  )
+}

@@ -1,0 +1,285 @@
+openapi: 3.0.3
+info:
+  title: PreB API
+  version: 1.0.0
+  description: >
+    Pronóstico de demanda por plato y plan del día (qué comprar, cuánto preparar y qué promocionar)
+    para restaurantes. Las cantidades las calcula PreB a partir del pronóstico de Amazon SageMaker, las
+    recetas y el inventario; Amazon Bedrock solo redacta el texto.
+servers:
+  - url: https://{api_id}.execute-api.us-east-2.amazonaws.com/v1
+    variables:
+      api_id: { default: xxxxxxxxxx }
+security:
+  - claveApi: []
+components:
+  securitySchemes:
+    claveApi: { type: apiKey, in: header, name: x-api-key }
+  parameters:
+    fecha:
+      name: date
+      in: query
+      description: Fecha AAAA-MM-DD. Por defecto, mañana (hora de Colombia).
+      schema: { type: string, format: date, example: '2026-12-14' }
+    lluvia:
+      name: lluvia
+      in: query
+      description: Simular lluvia. Por defecto false.
+      schema: { type: boolean }
+    festivo:
+      name: festivo
+      in: query
+      description: Simular festivo. Por defecto, según el calendario de Colombia.
+      schema: { type: boolean }
+    quincena:
+      name: quincena
+      in: query
+      description: Simular día de pago. Por defecto, true cerca del 15 y del 30.
+      schema: { type: boolean }
+  schemas:
+    Escenario:
+      type: object
+      properties:
+        fecha: { type: string, format: date }
+        lluvia: { type: boolean }
+        festivo: { type: boolean }
+        quincena: { type: boolean }
+    Pronostico:
+      type: object
+      properties:
+        plato_id: { type: string, example: pollo-asado }
+        unidades: { type: integer, example: 27 }
+        minimo: { type: integer, example: 22 }
+        maximo: { type: integer, example: 32 }
+        normal: { type: integer, description: Venta de ese día de la semana sin lluvia, festivo ni quincena, example: 22 }
+        motivos: { type: array, items: { type: string }, example: ['lunes −15%', 'quincena +20%'] }
+    Accion:
+      type: object
+      properties:
+        tipo: { type: string, enum: [comprar, preparar, promocionar, alerta] }
+        ref: { type: string, description: Id del ingrediente o plato }
+        que: { type: string, example: Compra pollo }
+        cuanto: { type: string, example: 8 kg · $112.000 }
+        por_que: { type: string, example: Para pollo asado, arroz con pollo y ajiaco necesitas 15,1 kg y tienes 9 kg. }
+    Plan:
+      type: object
+      properties:
+        escenario: { $ref: '#/components/schemas/Escenario' }
+        pronostico: { type: array, items: { $ref: '#/components/schemas/Pronostico' } }
+        compras:
+          type: array
+          items:
+            type: object
+            properties:
+              ingrediente_id: { type: string }
+              necesita: { type: number }
+              tiene: { type: number }
+              comprar: { type: number }
+              costo: { type: number, description: Pesos colombianos }
+        sobrantes:
+          type: array
+          items:
+            type: object
+            properties:
+              ingrediente_id: { type: string }
+              sobra: { type: number }
+              vence_en_dias: { type: integer }
+              plato_sugerido: { type: string, nullable: true }
+        acciones: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Accion' } }
+        totales:
+          type: object
+          properties:
+            porciones: { type: integer }
+            ingresos: { type: number }
+            costo_compras: { type: number }
+        redactado_por: { type: string, enum: [plantilla, bedrock] }
+    Ingrediente:
+      type: object
+      properties:
+        id: { type: string, example: pollo }
+        nombre: { type: string, example: Pollo }
+        unidad: { type: string, enum: [g, ml, und] }
+        stock: { type: number, example: 9000 }
+        vence_en_dias: { type: integer, example: 2 }
+        costo: { type: number, description: Pesos por kg, litro o unidad }
+        compra_minima: { type: number }
+    Plato:
+      type: object
+      properties:
+        id: { type: string }
+        nombre: { type: string }
+        categoria: { type: string }
+        precio: { type: number }
+        base: { type: number }
+        efectos:
+          type: object
+          properties:
+            lluvia: { type: number }
+            festivo: { type: number }
+            quincena: { type: number }
+            fin_de_semana: { type: number }
+        receta:
+          type: array
+          items:
+            type: object
+            properties:
+              ingrediente_id: { type: string }
+              cantidad: { type: number, description: Por porción, en la unidad del ingrediente }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+  responses:
+    Error400:
+      description: Solicitud inválida
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    SinClave:
+      description: Falta la clave de API o no es válida
+    Tope:
+      description: Se superó el tope del plan de uso
+paths:
+  /forecast:
+    get:
+      summary: Predicción por plato para una fecha
+      parameters:
+        - $ref: '#/components/parameters/fecha'
+        - $ref: '#/components/parameters/lluvia'
+        - $ref: '#/components/parameters/festivo'
+        - $ref: '#/components/parameters/quincena'
+      responses:
+        '200':
+          description: Pronóstico
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  escenario: { $ref: '#/components/schemas/Escenario' }
+                  forecast: { type: array, items: { $ref: '#/components/schemas/Pronostico' } }
+        '400': { $ref: '#/components/responses/Error400' }
+        '403': { $ref: '#/components/responses/SinClave' }
+        '429': { $ref: '#/components/responses/Tope' }
+  /recommendations:
+    get:
+      summary: Plan del día (compras, preparación, sobrantes y hasta 5 acciones)
+      parameters:
+        - $ref: '#/components/parameters/fecha'
+        - $ref: '#/components/parameters/lluvia'
+        - $ref: '#/components/parameters/festivo'
+        - $ref: '#/components/parameters/quincena'
+        - name: redactar
+          in: query
+          description: false para no llamar a Bedrock (más rápido; texto de plantilla)
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: Plan
+          content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } }
+        '400': { $ref: '#/components/responses/Error400' }
+        '403': { $ref: '#/components/responses/SinClave' }
+        '429': { $ref: '#/components/responses/Tope' }
+  /chat:
+    post:
+      summary: Pregunta libre al copiloto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, example: ¿Qué hago con el pollo que me sobró? }
+                history:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      rol: { type: string, enum: [usuario, copiloto] }
+                      texto: { type: string }
+                scenario: { $ref: '#/components/schemas/Escenario' }
+      responses:
+        '200':
+          description: Respuesta
+          content:
+            application/json:
+              schema: { type: object, properties: { answer: { type: string } } }
+        '400': { $ref: '#/components/responses/Error400' }
+  /inventory:
+    get:
+      summary: Inventario actual
+      responses:
+        '200':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  inventory: { type: array, items: { $ref: '#/components/schemas/Ingrediente' } }
+    put:
+      summary: Actualizar existencias
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, stock, vence_en_dias]
+                    properties:
+                      id: { type: string }
+                      stock: { type: number, minimum: 0 }
+                      vence_en_dias: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Actualizado
+          content:
+            application/json:
+              schema: { type: object, properties: { actualizados: { type: integer } } }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { description: Algún ingrediente no existe }
+  /dishes:
+    get:
+      summary: Platos y recetas
+      responses:
+        '200':
+          description: Platos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dishes: { type: array, items: { $ref: '#/components/schemas/Plato' } }
+  /sales:
+    post:
+      summary: Registrar las ventas de un día
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date, items]
+              properties:
+                date: { type: string, format: date }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [plato_id, unidades]
+                    properties:
+                      plato_id: { type: string }
+                      unidades: { type: integer, minimum: 0 }
+      responses:
+        '201':
+          description: Guardadas
+          content:
+            application/json:
+              schema: { type: object, properties: { guardadas: { type: integer } } }
+        '400': { $ref: '#/components/responses/Error400' }

@@ -1,0 +1,141 @@
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { cantidad, pesos } from '../lib/plan'
+import type { Ingrediente, Plan, Plato } from '../lib/types'
+
+interface Props {
+  platos: Plato[]
+  inventario: Ingrediente[]
+  plan: Plan | null
+  guardar: (items: Ingrediente[]) => Promise<void>
+}
+
+// En la tabla el stock se edita en kg, L o unidades; internamente se guarda en g, ml o und.
+const factor = (u: Ingrediente['unidad']) => (u === 'und' ? 1 : 1000)
+const nombreUnidad = (u: Ingrediente['unidad']) => (u === 'g' ? 'kg' : u === 'ml' ? 'L' : 'und')
+
+export default function Inventario({ platos, inventario, plan, guardar }: Props) {
+  const [items, setItems] = useState<Ingrediente[]>(inventario)
+  const [estado, setEstado] = useState<'' | 'guardando' | 'guardado' | string>('')
+  const [abierto, setAbierto] = useState<string | null>(null)
+  useEffect(() => { setItems(inventario) }, [inventario])
+
+  const ingPorId = useMemo(() => new Map(inventario.map((i) => [i.id, i])), [inventario])
+  const comprarPorId = useMemo(() => new Map((plan?.compras ?? []).map((c) => [c.ingrediente_id, c])), [plan])
+  const sobraPorId = useMemo(() => new Map((plan?.sobrantes ?? []).map((s) => [s.ingrediente_id, s])), [plan])
+  const cambiado = JSON.stringify(items) !== JSON.stringify(inventario)
+
+  const editar = (id: string, campo: 'stock' | 'vence_en_dias', valor: string) => {
+    const n = Number(valor.replace(',', '.'))
+    if (valor.trim() === '' || Number.isNaN(n) || n < 0) return
+    setItems((xs) => xs.map((x) => (x.id === id
+      ? { ...x, [campo]: campo === 'stock' ? Math.round(n * factor(x.unidad)) : Math.round(n) }
+      : x)))
+  }
+
+  const onGuardar = async () => {
+    setEstado('guardando')
+    try {
+      await guardar(items)
+      setEstado('guardado')
+    } catch (e) {
+      setEstado((e as Error).message)
+    }
+  }
+
+  return (
+    <>
+      <div className="encabezado">
+        <div>
+          <h1>Inventario y recetas</h1>
+          <p>Actualiza lo que tienes al cerrar el día. El plan de mañana se recalcula al guardar.</p>
+        </div>
+        <div className="fila">
+          {estado === 'guardado' && !cambiado && <span className="chip verde">Guardado</span>}
+          {estado && !['guardando', 'guardado'].includes(estado) && <span className="chip rojo">{estado}</span>}
+          <button className="boton secundario" disabled={!cambiado} onClick={() => setItems(inventario)}>Descartar</button>
+          <button className="boton" disabled={!cambiado || estado === 'guardando'} onClick={onGuardar}>
+            {estado === 'guardando' ? 'Guardando…' : 'Guardar inventario'}
+          </button>
+        </div>
+      </div>
+
+      <div className="rejilla dos">
+        <section className="tarjeta">
+          <h2>Ingredientes</h2>
+          <table className="mt">
+            <thead>
+              <tr><th>Ingrediente</th><th className="der">Tienes</th><th className="der">Vence en (días)</th><th>Mañana</th></tr>
+            </thead>
+            <tbody>
+              {items.map((i) => {
+                const c = comprarPorId.get(i.id)
+                const s = sobraPorId.get(i.id)
+                return (
+                  <tr key={i.id}>
+                    <td>{i.nombre}<div className="motivos">{pesos(i.costo)} por {nombreUnidad(i.unidad) === 'und' ? 'unidad' : nombreUnidad(i.unidad)}</div></td>
+                    <td className="der">
+                      <input className="celda num" inputMode="decimal" aria-label={`Stock de ${i.nombre}`}
+                        key={`${i.id}-${i.stock}`}
+                        defaultValue={String(+(i.stock / factor(i.unidad)).toFixed(2)).replace('.', ',')}
+                        onBlur={(e) => editar(i.id, 'stock', e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />{' '}
+                      <span className="peq suave">{nombreUnidad(i.unidad)}</span>
+                    </td>
+                    <td className="der">
+                      <input className="celda num" inputMode="numeric" aria-label={`Días de vida de ${i.nombre}`}
+                        key={`${i.id}-v${i.vence_en_dias}`}
+                        defaultValue={i.vence_en_dias} style={{ width: 60 }}
+                        onBlur={(e) => editar(i.id, 'vence_en_dias', e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+                    </td>
+                    <td>
+                      {c && <span className="chip naranja">comprar {cantidad(c.comprar, i.unidad)}</span>}
+                      {s && <span className="chip rojo">sobra {cantidad(s.sobra, i.unidad)}</span>}
+                      {!c && !s && <span className="chip verde">alcanza</span>}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </section>
+
+        <section className="tarjeta">
+          <h2>Recetas</h2>
+          <p className="peq suave">PreB solo necesita la cantidad por porción, no la preparación.</p>
+          <table>
+            <tbody>
+              {platos.map((p) => (
+                <Fragment key={p.id}>
+                  <tr style={{ cursor: 'pointer' }} onClick={() => setAbierto(abierto === p.id ? null : p.id)}>
+                    <td>{abierto === p.id ? '▾' : '▸'} {p.nombre}<div className="motivos">{p.categoria}</div></td>
+                    <td className="der num">{pesos(p.precio)}</td>
+                  </tr>
+                  {abierto === p.id && (
+                    <tr>
+                      <td colSpan={2}>
+                        <table>
+                          <tbody>
+                            {p.receta.map((l) => {
+                              const i = ingPorId.get(l.ingrediente_id)
+                              return (
+                                <tr key={l.ingrediente_id}>
+                                  <td className="peq">{i?.nombre ?? l.ingrediente_id}</td>
+                                  <td className="der peq num">{i ? (i.unidad === 'und' ? `${String(l.cantidad).replace('.', ',')} und` : cantidad(l.cantidad, i.unidad)) : l.cantidad}</td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </>
+  )
+}
