@@ -1951,5 +1951,386 @@
       },
       "redactado_por": "plantilla"
     }
+  },
+  {
+    "escenario": {
+      "fecha": "2026-12-19",
+      "lluvia": true,
+      "festivo": false,
+      "quincena": false
+    },
+    "platos_extra": [
+      {
+        "id": "ajiaco-santafereno",
+        "nombre": "Ajiaco santafereño",
+        "categoria": "Sopa",
+        "precio": 22000,
+        "base": 30,
+        "venta_estimada": 30,
+        "dias_con_venta": 7,
+        "creado": "2026-12-13",
+        "efectos": {
+          "lluvia": 1.4,
+          "festivo": 1.1,
+          "quincena": 1.05,
+          "fin_de_semana": 1.2
+        },
+        "receta": [
+          {
+            "ingrediente_id": "papa",
+            "cantidad": 250
+          },
+          {
+            "ingrediente_id": "pollo",
+            "cantidad": 150
+          },
+          {
+            "ingrediente_id": "mazorca",
+            "cantidad": 0.5
+          }
+        ]
+      }
+    ],
+    "plan": {
+      "escenario": {
+        "fecha": "2026-12-19",
+        "lluvia": true,
+        "festivo": false,
+        "quincena": false
+      },
+      "pronostico": [
+        {
+          "plato_id": "corriente",
+          "unidades": 31,
+          "minimo": 26,
+          "maximo": 36,
+          "normal": 31,
+          "motivos": [
+            "fin de semana −30%"
+          ]
+        },
+        {
+          "plato_id": "pollo-asado",
+          "unidades": 37,
+          "minimo": 31,
+          "maximo": 43,
+          "normal": 35,
+          "motivos": [
+            "fin de semana +35%",
+            "lluvia +5%"
+          ]
+        },
+        {
+          "plato_id": "bandeja-paisa",
+          "unidades": 25,
+          "minimo": 21,
+          "maximo": 29,
+          "normal": 26,
+          "motivos": [
+            "fin de semana +30%",
+            "lluvia −5%"
+          ]
+        },
+        {
+          "plato_id": "arroz-pollo",
+          "unidades": 18,
+          "minimo": 15,
+          "maximo": 21,
+          "normal": 18,
+          "motivos": []
+        },
+        {
+          "plato_id": "carne-asada",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 18,
+          "motivos": [
+            "fin de semana +30%",
+            "lluvia −5%"
+          ]
+        },
+        {
+          "plato_id": "sancocho",
+          "unidades": 27,
+          "minimo": 22,
+          "maximo": 32,
+          "normal": 17,
+          "motivos": [
+            "fin de semana +40%",
+            "lluvia +60%"
+          ]
+        },
+        {
+          "plato_id": "ajiaco",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 12,
+          "motivos": [
+            "fin de semana +15%",
+            "lluvia +50%"
+          ]
+        },
+        {
+          "plato_id": "crema-ahuyama",
+          "unidades": 12,
+          "minimo": 10,
+          "maximo": 14,
+          "normal": 7,
+          "motivos": [
+            "fin de semana −10%",
+            "lluvia +70%"
+          ]
+        },
+        {
+          "plato_id": "mojarra",
+          "unidades": 7,
+          "minimo": 5,
+          "maximo": 9,
+          "normal": 9,
+          "motivos": [
+            "fin de semana +50%",
+            "lluvia −20%"
+          ]
+        },
+        {
+          "plato_id": "hamburguesa",
+          "unidades": 20,
+          "minimo": 17,
+          "maximo": 23,
+          "normal": 18,
+          "motivos": [
+            "fin de semana +50%",
+            "lluvia +10%"
+          ]
+        },
+        {
+          "plato_id": "tamal",
+          "unidades": 16,
+          "minimo": 13,
+          "maximo": 19,
+          "normal": 12,
+          "motivos": [
+            "fin de semana +50%",
+            "lluvia +30%"
+          ]
+        },
+        {
+          "plato_id": "chocolate",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 9,
+          "motivos": [
+            "fin de semana +30%",
+            "lluvia +90%"
+          ]
+        },
+        {
+          "plato_id": "limonada-coco",
+          "unidades": 17,
+          "minimo": 14,
+          "maximo": 20,
+          "normal": 29,
+          "motivos": [
+            "fin de semana +30%",
+            "lluvia −40%"
+          ]
+        },
+        {
+          "plato_id": "jugo-natural",
+          "unidades": 25,
+          "minimo": 21,
+          "maximo": 29,
+          "normal": 33,
+          "motivos": [
+            "fin de semana +10%",
+            "lluvia −25%"
+          ]
+        },
+        {
+          "plato_id": "arroz-leche",
+          "unidades": 13,
+          "minimo": 11,
+          "maximo": 15,
+          "normal": 12,
+          "motivos": [
+            "fin de semana +20%",
+            "lluvia +10%"
+          ]
+        },
+        {
+          "plato_id": "ajiaco-santafereno",
+          "unidades": 50,
+          "minimo": 42,
+          "maximo": 58,
+          "normal": 36,
+          "motivos": [
+            "plato nuevo: venta estimada",
+            "fin de semana +20%",
+            "lluvia +40%"
+          ]
+        }
+      ],
+      "compras": [
+        {
+          "ingrediente_id": "pollo",
+          "necesita": 28510,
+          "tiene": 9000,
+          "comprar": 23000,
+          "costo": 322000
+        },
+        {
+          "ingrediente_id": "res",
+          "necesita": 13350,
+          "tiene": 6000,
+          "comprar": 9000,
+          "costo": 288000
+        },
+        {
+          "ingrediente_id": "gallina",
+          "necesita": 6750,
+          "tiene": 3000,
+          "comprar": 5000,
+          "costo": 90000
+        },
+        {
+          "ingrediente_id": "papa",
+          "necesita": 32940,
+          "tiene": 15000,
+          "comprar": 25000,
+          "costo": 70000
+        },
+        {
+          "ingrediente_id": "mazorca",
+          "necesita": 47,
+          "tiene": 12,
+          "comprar": 42,
+          "costo": 63000
+        },
+        {
+          "ingrediente_id": "cerdo",
+          "necesita": 5030,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 52000
+        },
+        {
+          "ingrediente_id": "platano",
+          "necesita": 48.5,
+          "tiene": 25,
+          "comprar": 30,
+          "costo": 36000
+        },
+        {
+          "ingrediente_id": "mojarra",
+          "necesita": 7,
+          "tiene": 6,
+          "comprar": 2,
+          "costo": 18000
+        },
+        {
+          "ingrediente_id": "frijol",
+          "necesita": 6100,
+          "tiene": 5000,
+          "comprar": 2000,
+          "costo": 18000
+        },
+        {
+          "ingrediente_id": "almojabana",
+          "necesita": 17,
+          "tiene": 14,
+          "comprar": 10,
+          "costo": 15000
+        },
+        {
+          "ingrediente_id": "aguacate",
+          "necesita": 10.5,
+          "tiene": 10,
+          "comprar": 5,
+          "costo": 12500
+        },
+        {
+          "ingrediente_id": "masa-maiz",
+          "necesita": 4000,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 12000
+        },
+        {
+          "ingrediente_id": "pan",
+          "necesita": 20,
+          "tiene": 20,
+          "comprar": 10,
+          "costo": 10000
+        },
+        {
+          "ingrediente_id": "leche",
+          "necesita": 7400,
+          "tiene": 8000,
+          "comprar": 2000,
+          "costo": 8400
+        },
+        {
+          "ingrediente_id": "tomate",
+          "necesita": 3890,
+          "tiene": 4000,
+          "comprar": 2000,
+          "costo": 8000
+        }
+      ],
+      "sobrantes": [
+        {
+          "ingrediente_id": "ahuyama",
+          "sobra": 3520,
+          "vence_en_dias": 2,
+          "plato_sugerido": "crema-ahuyama"
+        }
+      ],
+      "acciones": [
+        {
+          "tipo": "comprar",
+          "ref": "pollo",
+          "que": "Compra pollo",
+          "cuanto": "23 kg · $322.000",
+          "por_que": "Para pollo asado, ajiaco santafereño y arroz con pollo necesitas 28,5 kg y tienes 9 kg."
+        },
+        {
+          "tipo": "promocionar",
+          "ref": "crema-ahuyama",
+          "que": "Ofrece crema de ahuyama como plato del día",
+          "cuanto": "14 porciones extra",
+          "por_que": "Te sobran 3,5 kg de ahuyama y se daña en 2 días."
+        },
+        {
+          "tipo": "preparar",
+          "ref": "ajiaco-santafereno",
+          "que": "Prepara más ajiaco santafereño",
+          "cuanto": "50 porciones",
+          "por_que": "Un sábado normal se venden 36; fin de semana +20%, lluvia +40%."
+        },
+        {
+          "tipo": "comprar",
+          "ref": "res",
+          "que": "Compra carne de res",
+          "cuanto": "9 kg · $288.000",
+          "por_que": "Para carne asada, almuerzo corriente y bandeja paisa necesitas 13,4 kg y tienes 6 kg."
+        },
+        {
+          "tipo": "alerta",
+          "ref": "limonada-coco",
+          "que": "Prepara menos limonada de coco",
+          "cuanto": "17 porciones",
+          "por_que": "Un sábado normal se venden 29; fin de semana +30%, lluvia −40%."
+        }
+      ],
+      "totales": {
+        "porciones": 349,
+        "ingresos": 6362000,
+        "costo_compras": 1022900
+      },
+      "redactado_por": "plantilla"
+    }
   }
 ]

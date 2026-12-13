@@ -229,6 +229,27 @@ input.celda {
   text-align: right; background: var(--papel);
 }
 input.celda:focus-visible { border-color: var(--azul); }
+input.celda[aria-invalid='true'] { border-color: var(--rojo); }
+select.celda {
+  min-height: 36px; border: 1px solid var(--linea); border-radius: 10px; padding: 0 var(--s3); background: var(--papel);
+}
+select.celda:focus-visible { border-color: var(--azul); }
+
+/* Botón de guardar junto a los campos que guarda (Ventas, Inventario, Nuevo plato) */
+.acciones-tarjeta { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--linea-suave); }
+.acciones-tarjeta .chip { white-space: normal; }
+
+/* Formulario de Nuevo plato dentro de la tarjeta Recetas */
+.formulario { border-top: 1px solid var(--linea-suave); padding-top: var(--s4); margin-bottom: var(--s4); }
+.formulario h3 { margin: var(--s4) 0 var(--s2); }
+.campos { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: flex-end; }
+.campos label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; color: var(--suave); }
+.campos input.celda { width: 120px; }
+.campos label:first-child input.celda { width: 200px; text-align: left; }
+.campos select.celda { max-width: 200px; }
+.campos.subtabla { margin: var(--s2) 0 0; padding: var(--s3) var(--s4); }
+.linea-receta { margin-bottom: var(--s3); }
+.linea-receta .quitar { min-height: 36px; }
 
 .boton {
   display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
@@ -534,7 +555,7 @@ input.celda:focus-visible { outline: none; box-shadow: 0 0 0 3.5px color-mix(in 
   .lateral {
     position: fixed; z-index: 20; top: auto; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom));
     transform: translateX(-50%); width: min(420px, calc(100% - 32px)); height: 64px; margin: 0;
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 4px; border-radius: 999px;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; padding: 4px; border-radius: 999px;
     flex-direction: row; border-bottom: 0;
     background: var(--vidrio); border: 0.5px solid var(--vidrio-borde);
     box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 12px 40px rgba(0, 0, 0, 0.16);

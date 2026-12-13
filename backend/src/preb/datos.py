@@ -92,6 +92,11 @@ def platos(restaurante_id: str) -> list[dict]:
         it["base"] = _num(it.get("base"), 0)
         efectos = it.get("efectos") if isinstance(it.get("efectos"), dict) else {}
         it["efectos"] = {k: _num(efectos.get(k), 1) for k in ("lluvia", "festivo", "quincena", "fin_de_semana")}
+        # Platos creados con POST /dishes: el string set dias_venta se entrega como conteo.
+        dias = it.pop("dias_venta", None)
+        if "venta_estimada" in it:
+            it["venta_estimada"] = _num(it["venta_estimada"], it["base"])
+            it["dias_con_venta"] = len(dias) if isinstance(dias, (set, list)) else 0
         it["receta"] = [{"ingrediente_id": l["ingrediente_id"], "cantidad": _num(l.get("cantidad"), 0)}
                         for l in (it["receta"] if isinstance(it["receta"], list) else [])
                         if isinstance(l, dict) and "ingrediente_id" in l]
@@ -145,3 +150,41 @@ def guardar_ventas(restaurante_id: str, fecha: str, items: list[dict]) -> int:
                 "fecha": fecha, "plato_id": it["plato_id"], "unidades": int(it["unidades"]),
             })
     return len(items)
+
+
+class YaExiste(Exception):
+    """El plato o un ingrediente nuevo ya estaba en la tabla (condición de la transacción)."""
+
+
+def crear_plato(restaurante_id: str, plato: dict, ingredientes_nuevos: list[dict]) -> None:
+    """Guarda el plato y sus ingredientes nuevos en una sola transacción: o entran todos o ninguno."""
+    p = {k: v for k, v in plato.items() if k not in ("id", "dias_con_venta")}
+    acciones = [{"Put": {
+        "TableName": T_PLATOS,
+        "Item": a_dynamo({**p, "restaurante_id": restaurante_id, "plato_id": plato["id"]}),
+        "ConditionExpression": "attribute_not_exists(plato_id)",
+    }}]
+    for ing in ingredientes_nuevos:
+        i = {k: v for k, v in ing.items() if k != "id"}
+        acciones.append({"Put": {
+            "TableName": T_INVENTARIO,
+            "Item": a_dynamo({**i, "restaurante_id": restaurante_id, "ingrediente_id": ing["id"]}),
+            "ConditionExpression": "attribute_not_exists(ingrediente_id)",
+        }})
+    cliente = _db.meta.client  # el cliente del recurso acepta tipos de Python (serializa solo)
+    try:
+        cliente.transact_write_items(TransactItems=acciones)
+    except cliente.exceptions.TransactionCanceledException as e:
+        if any(r.get("Code") == "ConditionalCheckFailed" for r in e.response.get("CancellationReasons", [])):
+            raise YaExiste() from None
+        raise
+
+
+def registrar_dia_venta(restaurante_id: str, plato_id: str, fecha: str) -> None:
+    """Suma la fecha al set dias_venta del plato. Un set: registrar dos veces el mismo día no cuenta doble."""
+    _db.Table(T_PLATOS).update_item(
+        Key={"restaurante_id": restaurante_id, "plato_id": plato_id},
+        UpdateExpression="ADD dias_venta :d",
+        ConditionExpression="attribute_exists(plato_id)",
+        ExpressionAttributeValues={":d": {fecha}},
+    )

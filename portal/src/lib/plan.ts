@@ -16,6 +16,12 @@ export const FESTIVOS = new Set(['2026-12-08', '2026-12-25', '2027-01-01', '2027
 
 const MARGEN = 1.1 // se compra 10% por encima de lo pronosticado
 const RANGO = 0.15 // el pronóstico tiene un error típico de ±15%
+export const DIAS_PARA_MODELO = 14 // un plato nuevo usa su venta estimada hasta tener 14 días de ventas
+export const MOTIVO_NUEVO = 'plato nuevo: venta estimada'
+
+export function esNuevo(p: Plato): boolean {
+  return p.venta_estimada !== undefined && (p.dias_con_venta ?? 0) < DIAS_PARA_MODELO
+}
 
 export function parseFecha(fecha: string): Date {
   const [a, m, d] = fecha.split('-').map(Number)
@@ -28,6 +34,28 @@ export function aISO(f: Date): string {
 }
 
 // "Mañana" siempre en hora de Colombia (UTC-5, sin horario de verano), sin importar la zona del navegador.
+// "Hoy" en hora de Colombia, para registrar las ventas del día.
+export function hoyColombia(ahora = new Date()): string {
+  const c = new Date(ahora.getTime() - 5 * 3600 * 1000)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${c.getUTCFullYear()}-${p(c.getUTCMonth() + 1)}-${p(c.getUTCDate())}`
+}
+
+// Factores de un plato sin historial: el promedio de su categoría (o de todos). Igual que en el backend.
+export function efectosPromedio(platos: Plato[], categoria: Plato['categoria']): Plato['efectos'] {
+  const enCat = platos.filter((p) => p.categoria === categoria)
+  const grupo = enCat.length ? enCat : platos
+  const prom = (k: keyof Plato['efectos']) =>
+    grupo.length ? Math.round((grupo.reduce((s, p) => s + p.efectos[k], 0) / grupo.length) * 100) / 100 : 1
+  return { lluvia: prom('lluvia'), festivo: prom('festivo'), quincena: prom('quincena'), fin_de_semana: prom('fin_de_semana') }
+}
+
+// Igual que _slug del backend: 'Ajiaco santafereño' -> 'ajiaco-santafereno'.
+export function slug(texto: string): string {
+  return texto.normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/g, '')
+}
+
 export function manana(hoy = new Date()): string {
   const c = new Date(hoy.getTime() - 5 * 3600 * 1000)
   c.setUTCDate(c.getUTCDate() + 1)
@@ -59,8 +87,10 @@ export function pronosticar(platos: Plato[], esc: Escenario): Pronostico[] {
   const dia = parseFecha(esc.fecha).getDay()
   const finde = dia === 0 || dia === 6
   return platos.map((p) => {
+    // Plato nuevo: base = venta_estimada (lo guarda POST /dishes). El backend además ignora SageMaker para él.
     let normal = p.base * FACTOR_DIA[dia]
     const motivos: string[] = []
+    if (esNuevo(p)) motivos.push(MOTIVO_NUEVO)
     if (FACTOR_DIA[dia] !== 1) motivos.push(`${DIAS[dia]} ${pct(FACTOR_DIA[dia])}`)
     if (finde) {
       normal *= p.efectos.fin_de_semana
@@ -197,7 +227,7 @@ export function calcularPlan(platos: Plato[], ingredientes: Ingrediente[], esc: 
       tipo: 'preparar', ref: plato.id,
       que: `Prepara más ${plato.nombre.toLowerCase()}`,
       cuanto: porciones(subida.p.unidades),
-      por_que: `Un ${dia} normal se venden ${subida.p.normal}; ${subida.p.motivos.filter((m) => !m.startsWith(dia)).join(', ')}.`,
+      por_que: `Un ${dia} normal se venden ${subida.p.normal}; ${subida.p.motivos.filter((m) => !m.startsWith(dia) && m !== MOTIVO_NUEVO).join(', ')}.`,
     })
   }
   const bajada = [...cambios].reverse().find((c) => c.r <= 0.8)
@@ -207,7 +237,7 @@ export function calcularPlan(platos: Plato[], ingredientes: Ingrediente[], esc: 
       tipo: 'alerta', ref: plato.id,
       que: `Prepara menos ${plato.nombre.toLowerCase()}`,
       cuanto: porciones(bajada.p.unidades),
-      por_que: `Un ${dia} normal se venden ${bajada.p.normal}; ${bajada.p.motivos.filter((m) => !m.startsWith(dia)).join(', ')}.`,
+      por_que: `Un ${dia} normal se venden ${bajada.p.normal}; ${bajada.p.motivos.filter((m) => !m.startsWith(dia) && m !== MOTIVO_NUEVO).join(', ')}.`,
     })
   }
   const orden = [comprarAcc[0], promoAcc[0], prepAcc[0], comprarAcc[1], prepAcc[1], promoAcc[1], comprarAcc[2]]

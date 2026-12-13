@@ -29,14 +29,14 @@ def iguales(a, b, ruta="plan"):
 
 
 def test_plan_igual_al_del_portal():
-    for caso in CASOS:
-        plan = calcular_plan(DEMO["platos"], DEMO["ingredientes"], caso["escenario"])
+    for caso in CASOS:  # platos_extra: platos creados con POST /dishes (regla de los 14 días)
+        plan = calcular_plan(DEMO["platos"] + caso.get("platos_extra", []), DEMO["ingredientes"], caso["escenario"])
         iguales(plan, caso["plan"])
 
 
 def test_maximo_cinco_acciones():
     for caso in CASOS:
-        assert len(calcular_plan(DEMO["platos"], DEMO["ingredientes"], caso["escenario"])["acciones"]) <= 5
+        assert len(calcular_plan(DEMO["platos"] + caso.get("platos_extra", []), DEMO["ingredientes"], caso["escenario"])["acciones"]) <= 5
 
 
 def test_casos_borde_y_gramatica():

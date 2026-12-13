@@ -1,23 +1,37 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
-import { cantidad, pesos } from '../lib/plan'
-import type { Ingrediente, Plan, Plato } from '../lib/types'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { DIAS_PARA_MODELO, cantidad, esNuevo, pesos } from '../lib/plan'
+import type { Ingrediente, Plan, Plato, PlatoNuevo } from '../lib/types'
+import NuevoPlato from './NuevoPlato'
 
 interface Props {
   platos: Plato[]
   inventario: Ingrediente[]
   plan: Plan | null
   guardar: (items: Ingrediente[]) => Promise<void>
+  crearPlato: (p: PlatoNuevo) => Promise<Plato>
 }
 
 // En la tabla el stock se edita en kg, L o unidades; internamente se guarda en g, ml o und.
 const factor = (u: Ingrediente['unidad']) => (u === 'und' ? 1 : 1000)
 const nombreUnidad = (u: Ingrediente['unidad']) => (u === 'g' ? 'kg' : u === 'ml' ? 'L' : 'und')
 
-export default function Inventario({ platos, inventario, plan, guardar }: Props) {
+export default function Inventario({ platos, inventario, plan, guardar, crearPlato }: Props) {
   const [items, setItems] = useState<Ingrediente[]>(inventario)
   const [estado, setEstado] = useState<'' | 'guardando' | 'guardado' | string>('')
   const [abierto, setAbierto] = useState<string | null>(null)
-  useEffect(() => { setItems(inventario) }, [inventario])
+  const [formulario, setFormulario] = useState(false)
+  // Si el inventario cambia por fuera (por ejemplo, un plato nuevo trae ingredientes nuevos),
+  // se conservan las ediciones que aún no se guardaron.
+  const previo = useRef(inventario)
+  useEffect(() => {
+    setItems((xs) => inventario.map((i) => {
+      const viejo = previo.current.find((v) => v.id === i.id)
+      const editado = xs.find((x) => x.id === i.id)
+      return viejo && editado && JSON.stringify(viejo) !== JSON.stringify(editado)
+        ? { ...i, stock: editado.stock, vence_en_dias: editado.vence_en_dias } : i
+    }))
+    previo.current = inventario
+  }, [inventario])
 
   const ingPorId = useMemo(() => new Map(inventario.map((i) => [i.id, i])), [inventario])
   const comprarPorId = useMemo(() => new Map((plan?.compras ?? []).map((c) => [c.ingrediente_id, c])), [plan])
@@ -48,14 +62,6 @@ export default function Inventario({ platos, inventario, plan, guardar }: Props)
         <div>
           <h1>Inventario y recetas</h1>
           <p>Actualiza lo que tienes al cerrar el día. El plan de mañana se recalcula al guardar.</p>
-        </div>
-        <div className="fila" role="status" aria-live="polite">
-          {estado === 'guardado' && !cambiado && <span className="chip verde">Guardado</span>}
-          {estado && !['guardando', 'guardado'].includes(estado) && <span className="chip rojo">No se pudo guardar: {estado}</span>}
-          <button className="boton secundario" disabled={!cambiado} onClick={() => setItems(inventario)}>Descartar</button>
-          <button className="boton" disabled={!cambiado || estado === 'guardando'} onClick={onGuardar}>
-            {estado === 'guardando' ? 'Guardando…' : 'Guardar inventario'}
-          </button>
         </div>
       </div>
 
@@ -104,11 +110,26 @@ export default function Inventario({ platos, inventario, plan, guardar }: Props)
             </tbody>
           </table>
           )}
+          {items.length > 0 && (
+            <div className="fila acciones-tarjeta" role="status" aria-live="polite">
+              <button className="boton" disabled={!cambiado || estado === 'guardando'} onClick={onGuardar}>
+                {estado === 'guardando' ? 'Guardando…' : 'Guardar inventario'}
+              </button>
+              <button className="boton secundario" disabled={!cambiado} onClick={() => setItems(inventario)}>Descartar</button>
+              {cambiado && estado !== 'guardando' && <span className="chip naranja">Cambios sin guardar</span>}
+              {estado === 'guardado' && !cambiado && <span className="chip verde">Guardado</span>}
+              {estado && !['guardando', 'guardado'].includes(estado) && <span className="chip rojo">No se pudo guardar: {estado}</span>}
+            </div>
+          )}
         </section>
 
         <section className="tarjeta">
-          <h2>Recetas</h2>
+          <div className="fila" style={{ justifyContent: 'space-between' }}>
+            <h2>Recetas</h2>
+            {!formulario && <button className="boton secundario" onClick={() => setFormulario(true)}>Nuevo plato</button>}
+          </div>
           <p className="peq suave">PreB solo necesita la cantidad por porción, no la preparación.</p>
+          {formulario && <NuevoPlato inventario={inventario} crear={crearPlato} cerrar={() => setFormulario(false)} />}
           {platos.length === 0 ? (
             <div className="vacio"><b>Aún no hay platos</b>Cuando cargues tus recetas aparecerán aquí.</div>
           ) : (
@@ -120,7 +141,7 @@ export default function Inventario({ platos, inventario, plan, guardar }: Props)
                       <td colSpan={2}>
                         <button className="fila-receta" aria-expanded={abierto === p.id}
                           onClick={() => setAbierto(abierto === p.id ? null : p.id)}>
-                          <span><span style={{ fontWeight: 500 }}>{p.nombre}</span><span className="motivos" style={{ display: 'block' }}>{p.categoria} · {pesos(p.precio)}</span></span>
+                          <span><span style={{ fontWeight: 500 }}>{p.nombre}</span><span className="motivos" style={{ display: 'block' }}>{p.categoria} · {pesos(p.precio)}{esNuevo(p) && ` · nuevo: ${p.dias_con_venta ?? 0} de ${DIAS_PARA_MODELO} días de ventas`}</span></span>
                           <span className="chevron" aria-hidden="true" />
                         </button>
                       </td>

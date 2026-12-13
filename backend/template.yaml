@@ -8,7 +8,9 @@ Parameters:
   TablaPlatos:
     Type: String
     Default: preb-platos
-    Description: Tabla de platos que ya existe (la creó Sergio en Explore AWS). Clave restaurante_id + plato_id.
+    Description: >
+      Tabla de platos que ya existe (la creó Sergio en Explore AWS). Clave restaurante_id + plato_id.
+      En la cuenta de la demo se llama Preb-platos (con P mayúscula): pásala en --parameter-overrides.
   ModeloBedrock:
     Type: String
     Default: us.amazon.nova-lite-v1:0
@@ -119,10 +121,13 @@ Resources:
         - DynamoDBReadPolicy: { TableName: !Ref TablaInventario }
         - DynamoDBReadPolicy: { TableName: !Ref TablaPredicciones }
         - DynamoDBReadPolicy: { TableName: !Ref TablaClientes }
-        - Statement:  # escritura mínima: actualizar inventario y guardar ventas (sin borrar)
+        - Statement:  # escritura mínima: inventario, ventas y platos nuevos (sin borrar)
             - Effect: Allow
-              Action: [dynamodb:UpdateItem]
+              Action: [dynamodb:UpdateItem, dynamodb:PutItem]  # PutItem: ingredientes nuevos de POST /dishes
               Resource: !GetAtt TablaInventario.Arn
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:UpdateItem]  # POST /dishes y conteo de días con venta
+              Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TablaPlatos}
             - Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:BatchWriteItem]
               Resource: !GetAtt TablaVentas.Arn
@@ -139,6 +144,7 @@ Resources:
         InventoryGet: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /inventory, Method: GET } }
         InventoryPut: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /inventory, Method: PUT } }
         Dishes: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /dishes, Method: GET } }
+        DishesPost: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /dishes, Method: POST } }
         Sales: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /sales, Method: POST } }
 
   # ---------- Planes de uso (topes por cliente) ----------

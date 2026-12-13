@@ -5,8 +5,8 @@ La API lee estas tablas tal cual. Los números van como Number de DynamoDB.
 
 | Tabla | Clave de partición | Clave de ordenación | Quién escribe |
 |---|---|---|---|
-| `preb-platos` (ya existe) | `restaurante_id` | `plato_id` | carga inicial (`backend/scripts/cargar_demo.py`) |
-| `preb-inventario` | `restaurante_id` | `ingrediente_id` | carga inicial y `PUT /v1/inventory` |
+| `preb-platos` (ya existe; en la demo se llama `Preb-platos`) | `restaurante_id` | `plato_id` | carga inicial (`backend/scripts/cargar_demo.py`) y `POST /v1/dishes` |
+| `preb-inventario` | `restaurante_id` | `ingrediente_id` | carga inicial, `PUT /v1/inventory` y los ingredientes nuevos de `POST /v1/dishes` |
 | `preb-predicciones` | `restaurante_id` | `sk` = `AAAA-MM-DD#plato_id` | predicción nocturna de SageMaker |
 | `preb-ventas` | `restaurante_id` | `sk` = `AAAA-MM-DD#plato_id` | `POST /v1/sales` |
 | `preb-clientes` | `api_key_id` | — | a mano: qué restaurante corresponde a cada clave de API |
@@ -28,6 +28,19 @@ La API lee estas tablas tal cual. Los números van como Number de DynamoDB.
   promedio de ventas con y sin lluvia en los datos simulados.
 - `receta.cantidad`: por porción, en la unidad del ingrediente (g, ml o und).
 - El registro de prueba de Explore AWS (sin `receta`) se ignora.
+
+Platos creados con `POST /v1/dishes` traen además:
+
+```json
+{ "venta_estimada": 12, "creado": "2026-12-13", "dias_venta": ["2026-12-13", "2026-12-14"] }
+```
+
+- `venta_estimada`: porciones de un jueves normal que estima el dueño. Se copia en `base`.
+- `dias_venta`: *string set* con las fechas que tienen ventas registradas (`POST /v1/sales` las agrega con `ADD`;
+  repetir un día no cuenta doble). La API lo entrega como `dias_con_venta` (número).
+- Con menos de 14 fechas en `dias_venta`, el pronóstico ignora `preb-predicciones` y usa `base`. Los platos sin
+  `venta_estimada` (los de la demo) no cambian.
+- `efectos`: el promedio de los platos de la misma categoría al momento de crearlo.
 
 ## preb-inventario
 

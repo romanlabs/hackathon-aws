@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Agregado
+
+- Pestaña "Ventas del día" en el portal para registrar las porciones vendidas por plato (`POST /v1/sales`).
+- `POST /v1/dishes` y botón "Nuevo plato" en Inventario y recetas: nombre, categoría, precio, venta diaria estimada e ingredientes por porción, incluso ingredientes nuevos que se crean en el inventario en la misma operación.
+- Un plato nuevo pronostica con su venta estimada (con los factores de día, lluvia, festivo y quincena promedio de su categoría) hasta tener 14 días de ventas.
+
+### Cambiado
+
+- "Guardar inventario" está debajo de la tabla de ingredientes, con aviso de cambios sin guardar. Antes estaba en el encabezado y no se veía en el celular.
+- `POST /v1/sales` rechaza platos que no existen y fechas futuras.
+
 ## [0.1.0] - 2026-12-13
 
 ### Agregado

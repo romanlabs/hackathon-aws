@@ -15,6 +15,13 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
 FESTIVOS = {"2026-12-08", "2026-12-25", "2027-01-01", "2027-01-11"}
 MARGEN = 1.1
 RANGO = 0.15
+DIAS_PARA_MODELO = 14  # un plato nuevo usa su venta estimada hasta tener 14 días de ventas
+MOTIVO_NUEVO = "plato nuevo: venta estimada"
+
+
+def es_nuevo(plato: dict) -> bool:
+    """Plato creado con POST /dishes que todavía no tiene 14 días de ventas registradas."""
+    return "venta_estimada" in plato and plato.get("dias_con_venta", 0) < DIAS_PARA_MODELO
 
 
 def _dow(fecha: str) -> int:
@@ -56,10 +63,14 @@ def pronosticar(platos: list[dict], esc: dict, base_modelo: dict[str, float] | N
     salida = []
     for p in platos:
         motivos: list[str] = []
-        if base_modelo and p["id"] in base_modelo:
+        nuevo = es_nuevo(p)
+        if nuevo:
+            motivos.append(MOTIVO_NUEVO)
+        if not nuevo and base_modelo and p["id"] in base_modelo:
             normal = max(0.0, float(base_modelo[p["id"]]))
             motivos.append("modelo SageMaker")
         else:
+            # Plato nuevo: base = venta_estimada (lo guarda POST /dishes).
             normal = p["base"] * FACTOR_DIA[dia]
             if FACTOR_DIA[dia] != 1:
                 motivos.append(f"{DIAS[dia]} {_pct(FACTOR_DIA[dia])}")
@@ -193,7 +204,7 @@ def calcular_plan(platos: list[dict], ingredientes: list[dict], esc: dict,
     prep_acc = []
 
     def motivos_sin_dia(p: dict) -> str:
-        return ", ".join(m for m in p["motivos"] if not m.startswith(dia) and m != "modelo SageMaker")
+        return ", ".join(m for m in p["motivos"] if not m.startswith(dia) and m not in ("modelo SageMaker", MOTIVO_NUEVO))
 
     subida = next((c for c in cambios if c["r"] >= 1.2), None)
     if subida:
