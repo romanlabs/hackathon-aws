@@ -19,6 +19,27 @@ const RANGO = 0.15 // el pronóstico tiene un error típico de ±15%
 export const DIAS_PARA_MODELO = 14 // un plato nuevo usa su venta estimada hasta tener 14 días de ventas
 export const MOTIVO_NUEVO = 'plato nuevo: venta estimada'
 
+// Aprendizaje con el uso (igual que el backend): cada venta registrada se compara con lo pronosticado.
+// El ajuste es el promedio de vendido/pronosticado encogido hacia 1 con PRIOR días neutros.
+export const APRENDIZAJE_PRIOR = 3
+export const APRENDIZAJE_MAX_DIAS = 28
+export const MOTIVO_APRENDIDO = 'según tus ventas'
+
+export function ajusteAprendido(p: Pick<Plato, 'aprendizaje'>): number {
+  const a = p.aprendizaje ?? {}
+  const razones = Object.keys(a).sort().slice(-APRENDIZAJE_MAX_DIAS).map((f) => a[f])
+  if (!razones.length) return 1
+  let total = 0
+  for (const r of razones) total += r // en orden de fecha, igual que el backend
+  const crudo = (total + APRENDIZAJE_PRIOR) / (razones.length + APRENDIZAJE_PRIOR)
+  return Math.round(Math.min(2, Math.max(0.5, crudo)) * 100) / 100
+}
+
+export function razonVenta(vendidas: number, pronosticadas: number): number | null {
+  if (pronosticadas < 1) return null
+  return Math.round(Math.min(4, Math.max(0.25, vendidas / pronosticadas)) * 1000) / 1000
+}
+
 export function esNuevo(p: Plato): boolean {
   return p.venta_estimada !== undefined && (p.dias_con_venta ?? 0) < DIAS_PARA_MODELO
 }
@@ -83,7 +104,7 @@ function pct(f: number): string {
   return `${v >= 0 ? '+' : '−'}${Math.abs(v)}%`
 }
 
-export function pronosticar(platos: Plato[], esc: Escenario): Pronostico[] {
+export function pronosticar(platos: Plato[], esc: Escenario, aprender = true): Pronostico[] {
   const dia = parseFecha(esc.fecha).getDay()
   const finde = dia === 0 || dia === 6
   return platos.map((p) => {
@@ -95,6 +116,11 @@ export function pronosticar(platos: Plato[], esc: Escenario): Pronostico[] {
     if (finde) {
       normal *= p.efectos.fin_de_semana
       if (p.efectos.fin_de_semana !== 1) motivos.push(`fin de semana ${pct(p.efectos.fin_de_semana)}`)
+    }
+    const ajuste = aprender ? ajusteAprendido(p) : 1
+    if (ajuste !== 1) {
+      normal *= ajuste
+      motivos.push(`${MOTIVO_APRENDIDO} ${pct(ajuste)}`)
     }
     let f = 1
     const aplica = (activo: boolean, factor: number, nombre: string) => {
@@ -227,7 +253,7 @@ export function calcularPlan(platos: Plato[], ingredientes: Ingrediente[], esc: 
       tipo: 'preparar', ref: plato.id,
       que: `Prepara más ${plato.nombre.toLowerCase()}`,
       cuanto: porciones(subida.p.unidades),
-      por_que: `Un ${dia} normal se venden ${subida.p.normal}; ${subida.p.motivos.filter((m) => !m.startsWith(dia) && m !== MOTIVO_NUEVO).join(', ')}.`,
+      por_que: `Un ${dia} normal se venden ${subida.p.normal}; ${subida.p.motivos.filter((m) => !m.startsWith(dia) && m !== MOTIVO_NUEVO && !m.startsWith(MOTIVO_APRENDIDO)).join(', ')}.`,
     })
   }
   const bajada = [...cambios].reverse().find((c) => c.r <= 0.8)
@@ -237,7 +263,7 @@ export function calcularPlan(platos: Plato[], ingredientes: Ingrediente[], esc: 
       tipo: 'alerta', ref: plato.id,
       que: `Prepara menos ${plato.nombre.toLowerCase()}`,
       cuanto: porciones(bajada.p.unidades),
-      por_que: `Un ${dia} normal se venden ${bajada.p.normal}; ${bajada.p.motivos.filter((m) => !m.startsWith(dia) && m !== MOTIVO_NUEVO).join(', ')}.`,
+      por_que: `Un ${dia} normal se venden ${bajada.p.normal}; ${bajada.p.motivos.filter((m) => !m.startsWith(dia) && m !== MOTIVO_NUEVO && !m.startsWith(MOTIVO_APRENDIDO)).join(', ')}.`,
     })
   }
   const orden = [comprarAcc[0], promoAcc[0], prepAcc[0], comprarAcc[1], prepAcc[1], promoAcc[1], comprarAcc[2]]

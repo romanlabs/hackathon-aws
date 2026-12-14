@@ -15,6 +15,7 @@ PreB le dice al dueño de un restaurante pequeño, cada noche, **qué comprar, c
 - **Pronóstico de demanda:** un modelo XGBoost entrenado en Amazon SageMaker predice cuántas porciones de cada plato se van a vender (MAE de validación: 4,07 porciones sobre datos simulados).
 - **Plan del día:** el código lo calcula con `pronóstico × receta − inventario`. Las cantidades nunca las inventa la IA.
 - **Redacción:** Amazon Bedrock (Nova Lite) escribe las recomendaciones y responde el chat en español sencillo. Si escribe un número que no está en el plan, el texto se descarta y se usa la plantilla.
+- **Aprende con el uso:** cada venta que registra el dueño se compara con lo pronosticado y corrige el pronóstico de ese plato ("según tus ventas +15%"). Así se adapta a cada restaurante aunque el modelo se haya entrenado con datos simulados.
 - **Simulador "¿Y si…?":** lluvia, festivo y quincena recalculan el plan en vivo.
 - **API para terceros:** un POS, una app de domicilios o un bot de WhatsApp pueden pedir el pronóstico con una clave de API, en plan Gratis o Pro.
 

@@ -9,7 +9,8 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 
 from preb import datos
-from preb.plan import _round, calcular_plan, es_nuevo, escenario_por_defecto, pronosticar
+from preb.plan import (APRENDIZAJE_MAX_DIAS, _round, ajuste_aprendido, calcular_plan, es_nuevo,
+                       escenario_por_defecto, pronosticar, razon_venta)
 
 COLOMBIA = timezone(timedelta(hours=-5))
 ORIGEN = os.environ.get("CORS_ORIGEN", "*")
@@ -156,6 +157,30 @@ def _nuevo_plato(c: dict, platos: list[dict], inventario: list[dict]) -> tuple[d
     return plato, nuevos
 
 
+def _aprender(rest: str, fecha: str, llovio: bool, items: list[dict], platos: dict[str, dict]) -> list[dict]:
+    """Aprende de las ventas reales: compara lo vendido con lo que PreB pronosticaba para ese día.
+
+    El pronóstico de comparación es el del modelo sin ajuste (aprender=False), con el calendario
+    de ese día y la lluvia que informe el dueño. La razón vendido/pronosticado se guarda por fecha,
+    así que registrar dos veces el mismo día reemplaza el dato en lugar de contarlo doble.
+    """
+    esc = {**escenario_por_defecto(fecha), "lluvia": llovio}
+    pron = {p["plato_id"]: p["unidades"]
+            for p in pronosticar(list(platos.values()), esc, datos.predicciones(rest, fecha), aprender=False)}
+    vendidas = {i["plato_id"]: i["unidades"] for i in items}  # si un plato viene dos veces, gana el último
+    salida = []
+    for pid, u in vendidas.items():
+        razon = razon_venta(u, pron[pid])
+        if razon is None:
+            continue
+        apr = {**(platos[pid].get("aprendizaje") or {}), fecha: razon}
+        apr = {f: apr[f] for f in sorted(apr)[-APRENDIZAJE_MAX_DIAS:]}
+        datos.guardar_aprendizaje(rest, pid, apr)
+        salida.append({"plato_id": pid, "vendidas": u, "pronostico": pron[pid],
+                       "ajuste": ajuste_aprendido({"aprendizaje": apr}), "dias": len(apr)})
+    return salida
+
+
 def _cuerpo(evento: dict) -> dict:
     try:
         c = json.loads(evento.get("body") or "{}")
@@ -253,12 +278,16 @@ def manejar(evento: dict, _contexto=None) -> dict:
             desconocidos = sorted({i["plato_id"] for i in items} - set(platos))
             if desconocidos:
                 raise ErrorCliente(400, f"Platos que no existen: {', '.join(desconocidos[:5])}")
+            llovio = c.get("lluvia")
+            if llovio is not None and not isinstance(llovio, bool):
+                raise ErrorCliente(400, "lluvia debe ser true o false")
             guardadas = datos.guardar_ventas(rest, esc["fecha"], items)
             # Platos nuevos: cuentan días con ventas hasta llegar a 14 (ver plan.DIAS_PARA_MODELO).
             for pid in {i["plato_id"] for i in items}:
                 if es_nuevo(platos[pid]):
                     datos.registrar_dia_venta(rest, pid, esc["fecha"])
-            return respuesta(201, {"guardadas": guardadas})
+            aprendido = _aprender(rest, esc["fecha"], bool(llovio), items, platos)
+            return respuesta(201, {"guardadas": guardadas, "aprendizaje": aprendido})
 
         if recurso == "/chat" and metodo == "POST":
             from preb.redactar import responder_chat

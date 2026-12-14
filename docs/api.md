@@ -37,7 +37,7 @@ Se aceptan como verdadero `1`, `true`, `si`, `sí` y `yes`; cualquier otro valor
 | `PUT /inventory` | Actualiza existencias. Cuerpo: `{items: [{id, stock, vence_en_dias}]}` | `200 {actualizados}` |
 | `GET /dishes` | Platos con recetas y efectos | `200 {dishes[]}` |
 | `POST /dishes` | Crea un plato. Cuerpo: `{nombre, categoria?, precio, venta_estimada, receta: [{ingrediente_id, cantidad} \| {nuevo: {nombre, unidad, costo, compra_minima?, stock?, vence_en_dias?}, cantidad}]}` | `201 {dish, ingredientes_nuevos[]}` |
-| `POST /sales` | Guarda las ventas de un día. Cuerpo: `{date, items: [{plato_id, unidades}]}` | `201 {guardadas}` |
+| `POST /sales` | Guarda las ventas de un día y aprende de ellas. Cuerpo: `{date, items: [{plato_id, unidades}], lluvia?}` | `201 {guardadas, aprendizaje}` |
 
 Cada elemento de `forecast` trae `plato_id`, `unidades`, `minimo`, `maximo`, `normal` y `motivos`. Cada acción trae `tipo` (`comprar`, `preparar`, `promocionar` o `alerta`), `ref`, `que`, `cuanto` y `por_que`.
 
@@ -48,6 +48,9 @@ Reglas de validación:
 - `POST /dishes`: `nombre` de 1 a 80 caracteres (el `id` es el nombre sin tildes ni espacios: `Ajiaco santafereño` → `ajiaco-santafereno`); `categoria` una de `Plato fuerte`, `Sopa`, `Bebida`, `Postre`, `Rápida` (por defecto `Plato fuerte`); `precio` y `venta_estimada` números ≥ 0; `receta` de 1 a 30 líneas con `cantidad` > 0 por porción, en la unidad del ingrediente. Cada `ingrediente_id` debe existir en el inventario; un ingrediente `nuevo` necesita `nombre`, `unidad` (`g`, `ml` o `und`) y `costo`, y se crea en el inventario en la misma operación (con `stock` 0 si no se envía). Plato e ingredientes nuevos se guardan juntos o no se guarda nada.
 
 **Pronóstico de un plato nuevo.** Mientras tenga menos de 14 días con ventas registradas en `POST /sales`, su venta normal es `venta_estimada` (porciones de un jueves normal) × el factor del día de la semana, y encima se aplican lluvia, festivo y quincena con el promedio de los factores de su categoría. No se usa la predicción de SageMaker y el motivo dice `plato nuevo: venta estimada`.
+
+**Aprendizaje con el uso.** Cada venta de `POST /sales` se compara con lo que PreB pronosticaba para ese día sin ajuste: el calendario de esa fecha, la predicción de SageMaker si existe y `lluvia` (opcional, `true` si llovió). La razón vendido/pronosticado se guarda por fecha en el plato (máximo los últimos 28 días). El ajuste del plato es su promedio encogido hacia 1 con 3 días neutros, acotado entre 0,5 y 2: un día raro mueve poco y varios días seguidos mueven más. Desde ese momento `forecast` y `recommendations` multiplican la venta normal por el ajuste y lo explican en `motivos` (`según tus ventas +15%`). La respuesta trae `aprendizaje: [{plato_id, vendidas, pronostico, ajuste, dias}]`; si el pronóstico de un plato era menor que 1 porción no hay con qué comparar y se omite.
+
 - `POST /chat`: `message` obligatorio; el historial usa `{rol: "usuario" | "copiloto", texto}` y se toman los últimos mensajes.
 
 ## Errores

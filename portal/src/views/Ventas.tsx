@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { MODO, ventasGuardadasDemo } from '../lib/api'
 import { fechaLarga, hoyColombia, pesos } from '../lib/plan'
-import type { Plato, Venta } from '../lib/types'
+import type { Aprendido, Plato, Venta } from '../lib/types'
 
 interface Props {
   platos: Plato[]
-  guardar: (fecha: string, items: Venta[]) => Promise<void>
+  guardar: (fecha: string, items: Venta[], lluvia: boolean) => Promise<{ aprendizaje: Aprendido[] }>
 }
 
 // Unidades vendidas por plato: se escriben como texto para dejar vacío lo que no se vendió o no se sabe.
@@ -20,7 +20,9 @@ export default function Ventas({ platos, guardar }: Props) {
   const [campos, setCampos] = useState<Campos>(() => inicial(hoy))
   const [guardado, setGuardado] = useState<Campos>(() => inicial(hoy))
   const [estado, setEstado] = useState<'' | 'guardando' | 'guardado' | string>('')
-  useEffect(() => { const c = inicial(fecha); setCampos(c); setGuardado(c); setEstado('') }, [fecha])
+  const [llovio, setLlovio] = useState(false)
+  const [aprendido, setAprendido] = useState<Aprendido[]>([])
+  useEffect(() => { const c = inicial(fecha); setCampos(c); setGuardado(c); setEstado(''); setAprendido([]) }, [fecha])
 
   const valor = (s: string | undefined) => (s === undefined || s.trim() === '' ? null : Number(s))
   const invalidos = platos.filter((p) => {
@@ -36,7 +38,8 @@ export default function Ventas({ platos, guardar }: Props) {
   const onGuardar = async () => {
     setEstado('guardando')
     try {
-      await guardar(fecha, items)
+      const r = await guardar(fecha, items, llovio)
+      setAprendido(r.aprendizaje)
       setGuardado(campos)
       setEstado('guardado')
     } catch (e) {
@@ -56,6 +59,9 @@ export default function Ventas({ platos, guardar }: Props) {
       <section className="tarjeta">
         <div className="fila" style={{ justifyContent: 'space-between' }}>
           <h2>{fechaLarga(fecha)}</h2>
+          <button className="interruptor" role="switch" aria-checked={llovio} onClick={() => { setLlovio((v) => !v); setEstado('') }}>
+            ese día llovió<span className="pista" aria-hidden="true" />
+          </button>
           <label className="fila peq suave" style={{ gap: 8 }}>
             Fecha
             <input type="date" className="celda" value={fecha} max={hoy} style={{ width: 'auto', textAlign: 'left' }}
@@ -96,6 +102,32 @@ export default function Ventas({ platos, guardar }: Props) {
           {cambiado && items.length > 0 && invalidos.length === 0 && estado !== 'guardando' && <span className="peq suave">Cambios sin guardar</span>}
         </div>
       </section>
+
+      {estado === 'guardado' && aprendido.length > 0 && (
+        <>
+          <h2 className="cab-seccion">Lo que PreB aprendió</h2>
+          <section className="tarjeta lista">
+            <ul className="aprendido">
+              {aprendido.map((a) => {
+                const p = platos.find((x) => x.id === a.plato_id)
+                const cambio = Math.round((a.ajuste - 1) * 100)
+                return (
+                  <li key={a.plato_id}>
+                    <div className="texto">
+                      <span className="que">{p?.nombre ?? a.plato_id}</span>
+                      <span className="por">Vendiste {a.vendidas}, PreB esperaba {a.pronostico} · {a.dias} {a.dias === 1 ? 'día' : 'días'} de ventas</span>
+                    </div>
+                    <span className={cambio > 0 ? 'chip verde' : cambio < 0 ? 'chip naranja' : 'chip'}>
+                      {cambio === 0 ? 'Sin cambio' : `${cambio > 0 ? '+' : '−'}${Math.abs(cambio)}% en adelante`}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+          <p className="pie-seccion">Cada venta corrige el pronóstico de ese plato. Un solo día raro mueve poco; varios días seguidos mueven más.</p>
+        </>
+      )}
     </>
   )
 }

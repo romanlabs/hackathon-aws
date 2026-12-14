@@ -91,10 +91,11 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
     return creado
   }, [recargar])
 
-  const ventas = useCallback(async (fecha: string, items: Venta[]) => {
-    await guardarVentas(fecha, items)
-    // Solo los platos nuevos cambian con las ventas (su conteo de días); no hace falta recargar si no hay.
-    if (platos.some((p) => p.venta_estimada !== undefined)) await recargar()
+  // Las ventas enseñan a PreB: cambian el ajuste de cada plato, así que se recargan y el plan se recalcula.
+  const ventas = useCallback(async (fecha: string, items: Venta[], lluvia: boolean) => {
+    const r = await guardarVentas(fecha, items, lluvia)
+    if (r.aprendizaje.length || platos.some((p) => p.venta_estimada !== undefined)) await recargar()
+    return r
   }, [platos, recargar])
 
   return (

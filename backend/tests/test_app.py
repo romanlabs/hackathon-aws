@@ -48,6 +48,8 @@ def _crear(_r, plato, nuevos):
 
 datos.crear_plato = _crear
 datos.registrar_dia_venta = lambda _r, pid, f: dias_registrados.append((pid, f))
+aprendizajes = {}
+datos.guardar_aprendizaje = lambda _r, pid, a: aprendizajes.__setitem__(pid, a)
 
 
 def llamar(metodo, recurso, q=None, cuerpo=None):
@@ -238,6 +240,42 @@ def test_validacion_de_numeros_acepta_porcentajes_y_rechaza_inventados():
     assert redactar._valida(o, bien)
     assert not redactar._valida(o, [{**bien[0], "por_que": "Sube 6% por lluvia."}])
     assert not redactar._valida(o, [{**bien[0], "por_que": ""}])
+
+
+def test_aprende_de_las_ventas():
+    from preb.plan import ajuste_aprendido, pronosticar, escenario_por_defecto
+    fecha = "2026-12-10"
+    platos = {p["id"]: p for p in DEMO["platos"]}
+    esperado = {p["plato_id"]: p["unidades"] for p in pronosticar(list(platos.values()), escenario_por_defecto(fecha))}
+    pron = esperado["pollo-asado"]
+    estado, r, _ = llamar("POST", "/sales", cuerpo={"date": fecha, "items": [{"plato_id": "pollo-asado", "unidades": pron * 2}]})
+    assert estado == 201
+    a = r["aprendizaje"][0]
+    # vendió el doble: razón 2; con 3 días "neutros" de prior el ajuste es (2 + 3) / 4 = 1.25
+    assert a["plato_id"] == "pollo-asado" and a["pronostico"] == pron and a["ajuste"] == 1.25 and a["dias"] == 1
+    assert aprendizajes["pollo-asado"] == {fecha: 2.0}
+
+    # El pronóstico siguiente ya trae el ajuste y lo explica.
+    original = datos.platos
+    datos.platos = lambda _r: [dict(p, aprendizaje={fecha: 2.0}) if p["id"] == "pollo-asado" else dict(p) for p in DEMO["platos"]]
+    try:
+        estado, f, _ = llamar("GET", "/forecast", {"date": "2026-12-17"})
+        pollo = next(p for p in f["forecast"] if p["plato_id"] == "pollo-asado")
+        assert "según tus ventas +25%" in pollo["motivos"]
+        sin = next(p for p in pronosticar(DEMO["platos"], escenario_por_defecto("2026-12-17")) if p["plato_id"] == "pollo-asado")
+        assert pollo["unidades"] == round(sin["unidades"] * 1.25) or abs(pollo["unidades"] - sin["unidades"] * 1.25) <= 1
+        # Registrar otra vez el mismo día reemplaza la razón: no cuenta doble.
+        estado, r, _ = llamar("POST", "/sales", cuerpo={"date": fecha, "items": [{"plato_id": "pollo-asado", "unidades": pron}]})
+        assert aprendizajes["pollo-asado"] == {fecha: 1.0} and r["aprendizaje"][0]["ajuste"] == 1.0
+    finally:
+        datos.platos = original
+
+    assert llamar("POST", "/sales", cuerpo={"date": fecha, "lluvia": "sí", "items": [{"plato_id": "pollo-asado", "unidades": 3}]})[0] == 400
+    # Acotado: una venta absurda no dispara el pronóstico, y nunca baja de la mitad.
+    assert ajuste_aprendido({"aprendizaje": {fecha: 4.0}}) == 1.75
+    assert ajuste_aprendido({"aprendizaje": {f"2026-11-{d:02d}": 4.0 for d in range(1, 31)}}) == 2.0
+    assert ajuste_aprendido({"aprendizaje": {f"2026-11-{d:02d}": 0.25 for d in range(1, 31)}}) == 0.5
+    assert ajuste_aprendido({}) == 1.0
 
 
 def test_ruta_inexistente_y_options():
