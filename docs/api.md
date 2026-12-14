@@ -32,7 +32,7 @@ Se aceptan como verdadero `1`, `true`, `si`, `sí` y `yes`; cualquier otro valor
 | --- | --- | --- |
 | `GET /forecast` | Pronóstico por plato | `200 {escenario, forecast[]}` |
 | `GET /recommendations` | Plan del día: pronóstico, compras, sobrantes, hasta 5 acciones y totales. `redactar=false` omite Bedrock | `200` plan; `redactado_por` es `plantilla` o `bedrock` |
-| `POST /chat` | Pregunta libre. Cuerpo: `{message, history?, scenario?}` | `200 {answer}` |
+| `POST /chat` | Pregunta libre o algo que pasó. Cuerpo: `{message, history?, scenario?}` | `200 {answer, propuestas}` |
 | `GET /inventory` | Inventario actual | `200 {inventory[]}` |
 | `PUT /inventory` | Actualiza existencias. Cuerpo: `{items: [{id, stock, vence_en_dias}]}` | `200 {actualizados}` |
 | `GET /dishes` | Platos con recetas y efectos | `200 {dishes[]}` |
@@ -52,6 +52,8 @@ Reglas de validación:
 **Aprendizaje con el uso.** Cada venta de `POST /sales` se compara con lo que PreB pronosticaba para ese día sin ajuste: el calendario de esa fecha, la predicción de SageMaker si existe y `lluvia` (opcional, `true` si llovió). La razón vendido/pronosticado se guarda por fecha en el plato (máximo los últimos 28 días). El ajuste del plato es su promedio encogido hacia 1 con 3 días neutros, acotado entre 0,5 y 2: un día raro mueve poco y varios días seguidos mueven más. Desde ese momento `forecast` y `recommendations` multiplican la venta normal por el ajuste y lo explican en `motivos` (`según tus ventas +15%`). La respuesta trae `aprendizaje: [{plato_id, vendidas, pronostico, ajuste, dias}]`; si el pronóstico de un plato era menor que 1 porción no hay con qué comparar y se omite.
 
 - `POST /chat`: `message` obligatorio; el historial usa `{rol: "usuario" | "copiloto", texto}` y se toman los últimos mensajes.
+
+**El chat propone, no guarda.** Bedrock ve el plan, el inventario, las recetas con costo y ganancia por porción, y lo aprendido de las ventas. Si el dueño cuenta algo que pasó ("llegaron 5 kg de pollo", "hoy vendí 30 bandejas, llovió") o pregunta "¿y si llueve?", Bedrock elige una herramienta (`ajustar_inventario`, `registrar_ventas` o `ver_escenario`) y la API devuelve `propuestas: [{tipo, texto, datos}]` con el antes y el después calculados por el código (`Pollo: 9 kg → 14 kg`). Nada se guarda hasta que el cliente las confirma con `PUT /inventory` o `POST /sales`, que validan otra vez. Reglas: una pregunta nunca produce cambios de datos, se descartan ingredientes o platos que no existen, unidades que no cuadran (kg de algo que se cuenta por unidad), inventarios negativos y fechas futuras, y hay máximo 3 propuestas. Cada número de `answer` debe estar en el contexto (también en kg o L); si Bedrock inventa uno se reintenta una vez y, si insiste, se quita esa frase.
 
 ## Errores
 

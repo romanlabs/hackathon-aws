@@ -206,7 +206,19 @@ paths:
           description: Respuesta
           content:
             application/json:
-              schema: { type: object, properties: { answer: { type: string } } }
+              schema:
+                type: object
+                properties:
+                  answer: { type: string }
+                  propuestas:
+                    type: array
+                    description: Cambios que propone el copiloto. No se guardan hasta que el cliente los confirma con PUT /inventory o POST /sales.
+                    items:
+                      type: object
+                      properties:
+                        tipo: { type: string, enum: [inventario, ventas, escenario] }
+                        texto: { type: string, example: 'Pollo: 9 kg → 14 kg' }
+                        datos: { type: object }
         '400': { $ref: '#/components/responses/Error400' }
   /inventory:
     get:

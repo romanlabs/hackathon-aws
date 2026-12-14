@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { RESTAURANTE } from './data/demo'
 import { MODO, crearPlato, guardarInventario, guardarVentas, obtenerInventario, obtenerPlan, obtenerPlatos, olvidarPlanes, planEnCache } from './lib/api'
 import { escenarioPorDefecto, manana } from './lib/plan'
-import type { Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Venta } from './lib/types'
+import type { Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Propuesta, Venta } from './lib/types'
 import Panel from './views/Panel'
 import Inventario from './views/Inventario'
 import Ventas from './views/Ventas'
@@ -98,6 +98,19 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
     return r
   }, [platos, recargar])
 
+  // Cambios que propone el copiloto: se guardan con los mismos caminos (y validaciones) que las pantallas.
+  const aplicar = useCallback(async (p: Propuesta) => {
+    if (p.tipo === 'inventario') {
+      await guardar(inventario.map((i) => (i.id === p.datos.id ? { ...i, stock: p.datos.stock } : i)))
+    } else if (p.tipo === 'ventas') {
+      await ventas(p.datos.fecha, p.datos.items, p.datos.lluvia)
+    } else {
+      setEscenario(p.datos)
+      setVista('panel')
+      window.scrollTo({ top: 0 })
+    }
+  }, [inventario, guardar, ventas])
+
   return (
     <div className="app">
       <nav className="lateral">
@@ -126,7 +139,7 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
         {vista === 'inventario' && <Inventario platos={platos} inventario={inventario} guardar={guardar} crearPlato={nuevoPlato} plan={plan} />}
         {vista === 'chat' && !plan && !error && <p className="cargando" role="status">Preparando el plan del día…</p>}
         {vista === 'chat' && plan && (
-          <Chat plan={plan} platos={platos} inventario={inventario} mensajes={mensajes} setMensajes={setMensajes} />
+          <Chat plan={plan} platos={platos} inventario={inventario} mensajes={mensajes} setMensajes={setMensajes} aplicar={aplicar} />
         )}
         {vista === 'dev' && <Desarrolladores />}
       </main>

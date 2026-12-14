@@ -136,4 +136,12 @@ export interface Plan {
 export interface MensajeChat {
   rol: 'usuario' | 'copiloto'
   texto: string
+  propuestas?: Propuesta[]
 }
+
+// Cambio que propone el copiloto. El antes y el después los calcula la API; el dueño confirma.
+export type Propuesta = { texto: string; estado?: 'confirmada' | 'descartada' | 'guardando' | string } & (
+  | { tipo: 'inventario'; datos: { id: string; antes: number; stock: number } }
+  | { tipo: 'ventas'; datos: { fecha: string; lluvia: boolean; items: Venta[] } }
+  | { tipo: 'escenario'; datos: Escenario }
+)

@@ -623,3 +623,16 @@ input.celda:focus-visible { outline: none; box-shadow: 0 0 0 3.5px color-mix(in 
 .aprendido .texto { display: flex; flex-direction: column; min-width: 0; }
 .aprendido .que { font-size: 1.0625rem; line-height: 22px; letter-spacing: -0.026em; }
 .aprendido .por { font-size: 0.9375rem; line-height: 20px; color: var(--tenue); letter-spacing: -0.015em; }
+
+/* Chat: propuestas del copiloto (como las tarjetas de acción de Mensajes: el dueño confirma) */
+.turno { display: flex; flex-direction: column; gap: 6px; }
+.turno.usuario { align-items: flex-end; }
+.turno.copiloto { align-items: flex-start; }
+.propuesta { width: min(72%, 420px); padding: 12px 14px; border-radius: 18px; background: var(--fondo); border: 0.5px solid var(--linea);
+  display: flex; flex-direction: column; gap: 8px; animation: entra 0.25s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.propuesta .tipo { font-size: 0.75rem; font-weight: 600; letter-spacing: -0.005em; color: var(--azul-texto); }
+.propuesta p { margin: 0; font-size: 0.9375rem; line-height: 20px; letter-spacing: -0.015em; }
+.propuesta .fila { gap: 8px; flex-wrap: wrap; }
+.propuesta .boton { min-height: 34px; padding: 6px 16px; font-size: 0.9375rem; }
+.propuesta.cerrada { opacity: 0.75; }
+@media (max-width: 760px) { .propuesta { width: 88%; } }
