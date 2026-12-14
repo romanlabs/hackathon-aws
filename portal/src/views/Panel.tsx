@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { RESTAURANTE } from '../data/demo'
 import { cantidad, escenarioPorDefecto, fechaLarga, manana, pesos } from '../lib/plan'
 import type { Accion, Escenario, Ingrediente, Plan, Plato } from '../lib/types'
+import Calendario from '../components/Calendario'
 
 const ETIQUETA: Record<Accion['tipo'], string> = {
   comprar: 'Comprar', preparar: 'Preparar', promocionar: 'Promocionar', alerta: 'Preparar menos',
@@ -73,8 +74,7 @@ export default function Panel({ plan, anterior, platos, inventario, escenario, s
 
       <div className="simulador no-imprimir" role="group" aria-label="Simular escenario">
         <span className="titulo">¿Y si…?</span>
-        <input type="date" value={escenario.fecha} aria-label="Fecha"
-          onChange={(e) => e.target.value && setEscenario(escenarioPorDefecto(e.target.value))} />
+        <Calendario aria-label="Día a simular" value={escenario.fecha} onChange={(f) => setEscenario(escenarioPorDefecto(f))} />
         <button className="interruptor" role="switch" aria-checked={escenario.lluvia} onClick={() => cambia('lluvia')}>
           llueve<span className="pista" aria-hidden="true" />
         </button>

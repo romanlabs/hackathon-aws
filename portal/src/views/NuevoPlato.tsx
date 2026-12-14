@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CATEGORIAS } from '../lib/types'
 import type { Ingrediente, LineaNueva, Plato, PlatoNuevo, Unidad } from '../lib/types'
+import Selector from '../components/Selector'
 
 interface Props {
   inventario: Ingrediente[]
@@ -77,9 +78,8 @@ export default function NuevoPlato({ inventario, crear, cerrar }: Props) {
       <div className="campos">
         <label>Nombre<input className="celda" value={nombre} maxLength={80} onChange={(e) => { setNombre(e.target.value); setCreado(null) }} placeholder="Ajiaco santafereño" /></label>
         <label>Categoría
-          <select className="celda" value={categoria} onChange={(e) => setCategoria(e.target.value as Plato['categoria'])}>
-            {CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
-          </select>
+          <Selector value={categoria} onChange={(v) => setCategoria(v as Plato['categoria'])}
+            opciones={CATEGORIAS.map((c) => ({ value: c, label: c }))} />
         </label>
         <label>Precio ($)<input className="celda num" inputMode="numeric" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="22000" /></label>
         <label>Venta diaria estimada<input className="celda num" inputMode="numeric" value={estimada} onChange={(e) => setEstimada(e.target.value)} placeholder="12" /></label>
@@ -91,11 +91,8 @@ export default function NuevoPlato({ inventario, crear, cerrar }: Props) {
         <div key={i} className="linea-receta">
           <div className="campos">
             <label>Ingrediente
-              <select className="celda" value={l.ingrediente_id} onChange={(e) => cambia(i, 'ingrediente_id', e.target.value)}>
-                <option value="">Elige…</option>
-                {inventario.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
-                <option value={NUEVO}>+ Ingrediente nuevo</option>
-              </select>
+              <Selector value={l.ingrediente_id} onChange={(v) => cambia(i, 'ingrediente_id', v)}
+                opciones={[...inventario.map((x) => ({ value: x.id, label: x.nombre })), { value: NUEVO, label: '+ Ingrediente nuevo' }]} />
             </label>
             <label>Cantidad ({etiquetaUnidad(unidadDe(l))})
               <input className="celda num" inputMode="decimal" value={l.cantidad} onChange={(e) => cambia(i, 'cantidad', e.target.value)} placeholder="250" />
@@ -109,9 +106,8 @@ export default function NuevoPlato({ inventario, crear, cerrar }: Props) {
             <div className="campos subtabla">
               <label>Nombre<input className="celda" value={l.nombre} maxLength={80} onChange={(e) => cambia(i, 'nombre', e.target.value)} placeholder="Guascas" /></label>
               <label>Unidad
-                <select className="celda" value={l.unidad} onChange={(e) => cambia(i, 'unidad', e.target.value)}>
-                  <option value="g">gramos</option><option value="ml">mililitros</option><option value="und">unidades</option>
-                </select>
+                <Selector value={l.unidad} onChange={(v) => cambia(i, 'unidad', v)}
+                  opciones={[{ value: 'g', label: 'gramos' }, { value: 'ml', label: 'mililitros' }, { value: 'und', label: 'unidades' }]} />
               </label>
               <label>Costo por {costoPor(l.unidad)} ($)<input className="celda num" inputMode="numeric" value={l.costo} onChange={(e) => cambia(i, 'costo', e.target.value)} /></label>
               <label>Se compra de a ({etiquetaUnidad(l.unidad)})<input className="celda num" inputMode="decimal" value={l.compra_minima} onChange={(e) => cambia(i, 'compra_minima', e.target.value)} /></label>

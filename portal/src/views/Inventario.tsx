@@ -72,7 +72,7 @@ export default function Inventario({ platos, inventario, plan, guardar, crearPla
         <section className="tarjeta">
           <div className="fila" style={{ justifyContent: 'space-between' }}>
             <h2>Ingredientes</h2>
-            {!formIngrediente && <button className="boton secundario" onClick={() => setFormIngrediente(true)}>Nuevo ingrediente</button>}
+            {!formIngrediente && <button className="boton-mas" aria-label="Nuevo ingrediente" title="Nuevo ingrediente" onClick={() => setFormIngrediente(true)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg></button>}
           </div>
           {formIngrediente && <NuevoIngrediente crear={crearIngrediente} cerrar={() => setFormIngrediente(false)} />}
           {items.length === 0 ? (
@@ -143,9 +143,8 @@ export default function Inventario({ platos, inventario, plan, guardar, crearPla
         <section className="tarjeta">
           <div className="fila" style={{ justifyContent: 'space-between' }}>
             <h2>Recetas</h2>
-            {!formulario && <button className="boton secundario" onClick={() => setFormulario(true)}>Nuevo plato</button>}
+            {!formulario && <button className="boton-mas" aria-label="Nuevo plato" title="Nuevo plato" onClick={() => setFormulario(true)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg></button>}
           </div>
-          <p className="peq suave">PreB solo necesita la cantidad por porción, no la preparación.</p>
           {formulario && <NuevoPlato inventario={inventario} crear={crearPlato} cerrar={() => setFormulario(false)} />}
           {platos.length === 0 ? (
             <div className="vacio"><b>Aún no hay platos</b>Cuando cargues tus recetas aparecerán aquí.</div>
@@ -189,6 +188,7 @@ export default function Inventario({ platos, inventario, plan, guardar, crearPla
               </tbody>
             </table>
           )}
+          <p className="pie-seccion" style={{ margin: '12px 0 0' }}>Cada receta lleva solo la cantidad por porción de cada ingrediente, no la preparación.</p>
         </section>
       </div>
     </>

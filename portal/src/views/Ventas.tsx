@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { MODO, ventasGuardadasDemo } from '../lib/api'
 import { fechaLarga, hoyColombia, pesos } from '../lib/plan'
 import type { Aprendido, Plato, Venta } from '../lib/types'
+import Calendario from '../components/Calendario'
+import Selector from '../components/Selector'
 
 interface Props {
   platos: Plato[]
@@ -62,8 +64,7 @@ export default function Ventas({ platos, guardar }: Props) {
       <section className="tarjeta">
         <div className="fila" style={{ justifyContent: 'space-between' }}>
           <h2>{fechaLarga(fecha)}</h2>
-          <input type="date" className="celda" aria-label="Cambiar el día" value={fecha} max={hoy} style={{ width: 'auto', textAlign: 'left' }}
-            onChange={(e) => e.target.value && setFecha(e.target.value)} />
+          <Calendario aria-label="Día de las ventas" value={fecha} max={hoy} onChange={setFecha} />
         </div>
 
         <div className="como-fue" role="group" aria-label="Cómo fue el día">
@@ -75,10 +76,8 @@ export default function Ventas({ platos, guardar }: Props) {
               Pasó algo fuera de lo normal<span className="pista" aria-hidden="true" />
             </button>
             {raro !== null && (
-              <select className="celda" aria-label="Qué pasó" value={raro} style={{ width: 'auto' }}
-                onChange={(e) => { setRaro(e.target.value); setEstado('') }}>
-                {MOTIVOS_RARO.map((m) => <option key={m}>{m}</option>)}
-              </select>
+              <Selector aria-label="Qué pasó" value={raro} onChange={(v) => { setRaro(v); setEstado('') }}
+                opciones={MOTIVOS_RARO.map((m) => ({ value: m, label: m }))} />
             )}
           </div>
           <p className="peq suave">

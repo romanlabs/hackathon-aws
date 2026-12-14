@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Ingrediente, IngredienteNuevo, Unidad } from '../lib/types'
+import Selector from '../components/Selector'
 
 interface Props {
   crear: (n: IngredienteNuevo) => Promise<Ingrediente>
@@ -50,9 +51,8 @@ export default function NuevoIngrediente({ crear, cerrar }: Props) {
       <div className="campos">
         <label>Nombre<input className="celda" value={nombre} maxLength={80} autoFocus onChange={(e) => { setNombre(e.target.value); setCreado(null) }} placeholder="Aguacate" /></label>
         <label>Se mide en
-          <select className="celda" value={unidad} onChange={(e) => setUnidad(e.target.value as Unidad)}>
-            <option value="g">kilos</option><option value="ml">litros</option><option value="und">unidades</option>
-          </select>
+          <Selector value={unidad} onChange={(v) => setUnidad(v as Unidad)}
+            opciones={[{ value: 'g', label: 'kilos' }, { value: 'ml', label: 'litros' }, { value: 'und', label: 'unidades' }]} />
         </label>
         <label>Costo por {costoPor(unidad)} ($)<input className="celda num" inputMode="numeric" value={costo} onChange={(e) => setCosto(e.target.value)} placeholder="8000" /></label>
         <label>Tienes ({grande(unidad)})<input className="celda num" inputMode="decimal" value={stock} onChange={(e) => setStock(e.target.value)} /></label>
