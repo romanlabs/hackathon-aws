@@ -88,3 +88,7 @@ Base `https://ybkubiroqk.execute-api.us-east-2.amazonaws.com/v1` (requiere el en
 ## Equipo
 
 Equipo **Coffee**: Román y Sergio.
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Román Bolaños y Sergio Majé.
