@@ -124,9 +124,27 @@ export async function guardarInventario(items: Ingrediente[]): Promise<void> {
   })
 }
 
-export async function obtenerPlan(esc: Escenario, platos: Plato[], inv: Ingrediente[]): Promise<Plan> {
+// Planes ya redactados por Bedrock, por escenario: volver a un interruptor ya probado es instantáneo.
+const planesRedactados = new Map<string, Plan>()
+
+// Los números salen de DynamoDB y SageMaker en ~0,3 s; la redacción de Bedrock tarda 2-4 s.
+// Por eso el portal pide primero el plan sin redactar (redactar=false) y luego el redactado.
+export function planEnCache(esc: Escenario): Plan | undefined {
+  return planesRedactados.get(qs(esc))
+}
+
+export async function obtenerPlan(esc: Escenario, platos: Plato[], inv: Ingrediente[], redactar = true): Promise<Plan> {
   if (MODO === 'demo') return calcularPlan(platos, inv, esc)
-  return llamar<Plan>(`/recommendations?${qs(esc)}`)
+  const clave = qs(esc)
+  if (redactar && planesRedactados.has(clave)) return planesRedactados.get(clave)!
+  const plan = await llamar<Plan>(`/recommendations?${clave}${redactar ? '' : '&redactar=false'}`)
+  if (redactar) planesRedactados.set(clave, plan)
+  return plan
+}
+
+// El inventario cambió: los planes guardados ya no sirven.
+export function olvidarPlanes(): void {
+  planesRedactados.clear()
 }
 
 export async function preguntar(historial: MensajeChat[], esc: Escenario, plan: Plan,

@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { RESTAURANTE } from './data/demo'
-import { MODO, crearPlato, guardarInventario, guardarVentas, obtenerInventario, obtenerPlan, obtenerPlatos } from './lib/api'
+import { MODO, crearPlato, guardarInventario, guardarVentas, obtenerInventario, obtenerPlan, obtenerPlatos, olvidarPlanes, planEnCache } from './lib/api'
 import { escenarioPorDefecto, manana } from './lib/plan'
 import type { Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Venta } from './lib/types'
 import Panel from './views/Panel'
@@ -49,24 +49,38 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
   useEffect(() => {
     if (!platos.length) return
     let vigente = true
+    const mostrar = (p: Plan) => { setPlan((viejo) => { setAnterior(viejo); return p }); setError(null) }
+    const listo = MODO === 'api' ? planEnCache(escenario) : undefined
+    if (listo) {
+      mostrar(listo)
+      return
+    }
+    // Fase 1 (API): los números sin redactar llegan rápido. Fase 2: el texto de Bedrock reemplaza las frases.
+    let numeros = false
+    if (MODO === 'api') {
+      obtenerPlan(escenario, platos, inventario, false)
+        .then((p) => { if (vigente && !numeros) { numeros = true; mostrar(p) } })
+        .catch(() => { /* la fase 2 informa el error */ })
+    }
     obtenerPlan(escenario, platos, inventario)
       .then((p) => {
         if (!vigente) return
-        setPlan((viejo) => { setAnterior(viejo); return p })
-        setError(null)
+        if (numeros) { setPlan(p); setError(null) } else { numeros = true; mostrar(p) }
       })
-      .catch((e: Error) => vigente && setError(e.message))
+      .catch((e: Error) => vigente && !numeros && setError(e.message))
     return () => { vigente = false }
   }, [escenario, platos, inventario])
 
   const guardar = useCallback(async (items: Ingrediente[]) => {
     await guardarInventario(items)
+    olvidarPlanes()
     setInventario(items)
   }, [])
 
   // Al crear un plato o registrar ventas se recargan platos e inventario: el plan de mañana se recalcula solo.
   const recargar = useCallback(async () => {
     const [p, i] = await Promise.all([obtenerPlatos(), obtenerInventario()])
+    olvidarPlanes()
     setPlatos(p)
     setInventario(i)
   }, [])
