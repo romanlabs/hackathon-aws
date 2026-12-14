@@ -33,8 +33,26 @@ const VISTAS: { id: Vista; nombre: string; corto: string }[] = [
   { id: 'dev', nombre: 'Desarrolladores', corto: 'API' },
 ]
 
+// Cada vista tiene su dirección (#ventas, #estadisticas…): F5 deja en la misma pantalla y atrás/adelante funcionan.
+const HASH: Record<Vista, string> = { panel: '', ventas: 'ventas', stats: 'estadisticas', inventario: 'inventario', chat: 'chat', dev: 'desarrolladores' }
+const vistaDeHash = (): Vista => {
+  const h = decodeURIComponent(location.hash.slice(1))
+  return (Object.keys(HASH) as Vista[]).find((v) => HASH[v] === h) ?? 'panel'
+}
+
 export default function App({ usuario, salir }: { usuario?: string; salir?: () => void }) {
-  const [vista, setVista] = useState<Vista>('panel')
+  const [vista, setVistaEstado] = useState<Vista>(vistaDeHash)
+  useEffect(() => {
+    const alCambiar = () => setVistaEstado(vistaDeHash())
+    window.addEventListener('hashchange', alCambiar)
+    return () => window.removeEventListener('hashchange', alCambiar)
+  }, [])
+  const setVista = useCallback((v: Vista) => {
+    if (v === vistaDeHash()) return
+    if (HASH[v]) location.hash = HASH[v]
+    else history.pushState(null, '', location.pathname + location.search)
+    setVistaEstado(v)
+  }, [])
   // Barra lateral plegable (como sidebar.left en macOS); se recuerda entre visitas.
   const [plegada, setPlegada] = useState(() => localStorage.getItem('preb-lateral') === 'plegada')
   useEffect(() => { localStorage.setItem('preb-lateral', plegada ? 'plegada' : 'abierta') }, [plegada])
