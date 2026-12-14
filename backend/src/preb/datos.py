@@ -148,7 +148,8 @@ def predicciones(restaurante_id: str, fecha: str) -> dict[str, float]:
             if isinstance(it.get("unidades"), (int, float)) and "plato_id" in it}
 
 
-def guardar_ventas(restaurante_id: str, fecha: str, items: list[dict], dia_raro: str | None = None) -> int:
+def guardar_ventas(restaurante_id: str, fecha: str, items: list[dict], dia_raro: str | None = None,
+                   lluvia: bool = False) -> int:
     # overwrite_by_pkeys: si el mismo plato viene dos veces en la tanda, gana el último (DynamoDB lo rechazaría).
     # dia_raro queda en la venta para que un reentrenamiento futuro también pueda excluir ese día.
     with _db.Table(T_VENTAS).batch_writer(overwrite_by_pkeys=["restaurante_id", "sk"]) as w:
@@ -157,8 +158,24 @@ def guardar_ventas(restaurante_id: str, fecha: str, items: list[dict], dia_raro:
                     "fecha": fecha, "plato_id": it["plato_id"], "unidades": int(it["unidades"])}
             if dia_raro:
                 fila["dia_raro"] = dia_raro
+            if lluvia:
+                fila["lluvia"] = True
             w.put_item(Item=fila)
     return len(items)
+
+
+def ventas_entre(restaurante_id: str, desde: str, hasta: str) -> list[dict]:
+    """Ventas registradas entre dos fechas (incluidas): [{fecha, plato_id, unidades, dia_raro?, lluvia?}]."""
+    cond = Key("restaurante_id").eq(restaurante_id) & Key("sk").between(f"{desde}#", f"{hasta}#\uffff")
+    t = _db.Table(T_VENTAS)
+    items, kwargs = [], {"KeyConditionExpression": cond}
+    while True:
+        r = t.query(**kwargs)
+        items += r["Items"]
+        if "LastEvaluatedKey" not in r:
+            break
+        kwargs["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+    return [v for v in a_python(items) if isinstance(v.get("unidades"), (int, float)) and "plato_id" in v and "fecha" in v]
 
 
 class YaExiste(Exception):

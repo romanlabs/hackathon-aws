@@ -121,6 +121,7 @@ Resources:
         - DynamoDBReadPolicy: { TableName: !Ref TablaInventario }
         - DynamoDBReadPolicy: { TableName: !Ref TablaPredicciones }
         - DynamoDBReadPolicy: { TableName: !Ref TablaClientes }
+        - DynamoDBReadPolicy: { TableName: !Ref TablaVentas }  # GET /stats
         - Statement:  # escritura mínima: inventario, ventas y platos nuevos (sin borrar)
             - Effect: Allow
               Action: [dynamodb:UpdateItem, dynamodb:PutItem]  # PutItem: ingredientes nuevos de POST /dishes
@@ -145,6 +146,7 @@ Resources:
         InventoryPut: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /inventory, Method: PUT } }
         Dishes: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /dishes, Method: GET } }
         DishesPost: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /dishes, Method: POST } }
+        Stats: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /stats, Method: GET } }
         Sales: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /sales, Method: POST } }
 
   # ---------- Planes de uso (topes por cliente) ----------

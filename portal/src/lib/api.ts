@@ -5,7 +5,8 @@ import {
   APRENDIZAJE_MAX_DIAS, ajusteAprendido, cantidad, calcularPlan, efectosPromedio, escenarioPorDefecto, fechaLarga,
   hoyColombia, pesos, porciones, pronosticar, razonVenta, slug,
 } from './plan'
-import type { Aprendido, Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Propuesta, Venta } from './types'
+import { estadisticasDemo } from './estadisticas'
+import type { Aprendido, Escenario, Estadisticas, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Propuesta, Venta } from './types'
 
 const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
 const CLAVE = import.meta.env.VITE_API_KEY as string | undefined
@@ -137,6 +138,12 @@ export async function crearPlato(nuevo: PlatoNuevo): Promise<Plato> {
   }
   platosDemo = [...platosDemo, plato]
   return plato
+}
+
+// Estadísticas de los últimos días: ventas registradas en el portal o enviadas por un sistema de caja a POST /sales.
+export async function obtenerEstadisticas(dias: number, platos: Plato[]): Promise<Estadisticas> {
+  if (MODO === 'demo') return estadisticasDemo(platos, dias)
+  return llamar<Estadisticas>(`/stats?days=${dias}`)
 }
 
 export async function obtenerInventario(): Promise<Ingrediente[]> {

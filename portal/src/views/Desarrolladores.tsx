@@ -9,7 +9,8 @@ const ENDPOINTS = [
   ['GET / PUT', '/inventory', 'Consultar y actualizar el inventario'],
   ['GET', '/dishes', 'Platos y recetas (gramos por porción)'],
   ['POST', '/dishes', 'Crear un plato: nombre, precio, ingredientes con gramos por porción y venta diaria estimada'],
-  ['POST', '/sales', 'Registrar las ventas del día: fecha y unidades vendidas por plato'],
+  ['POST', '/sales', 'Registrar las ventas del día (desde tu caja o facturación): PreB aprende de ellas'],
+  ['GET', '/stats', 'Estadísticas de 7 a 90 días: vendido vs. pronosticado, días de la semana y platos más vendidos'],
 ]
 
 const PLANES = [

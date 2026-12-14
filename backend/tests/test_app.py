@@ -37,7 +37,7 @@ datos.inventario = lambda _r: [dict(i) for i in INV]
 datos.predicciones = lambda _r, _f: {}
 datos.restaurante_de_clave = lambda _k: "rest-001"
 guardadas = []
-datos.guardar_ventas = lambda _r, f, items, raro=None: guardadas.append((f, items, raro)) or len(items)
+datos.guardar_ventas = lambda _r, f, items, raro=None, lluvia=False: guardadas.append((f, items, raro)) or len(items)
 creados = []
 dias_registrados = []
 
@@ -371,6 +371,35 @@ def test_dia_raro_no_ensena():
         assert llamar("POST", "/sales", cuerpo={"date": "2026-12-10", "dia_raro": True, "items": [{"plato_id": "pollo-asado", "unidades": 3}]})[1]["dia_raro"] == "día raro"
     finally:
         datos.platos = original
+
+
+def test_estadisticas():
+    hoy = date.fromisoformat(app._hoy())
+    f1, f2, f3 = ((hoy - timedelta(days=n)).isoformat() for n in (1, 2, 3))
+    filas = [{"fecha": f1, "plato_id": "pollo-asado", "unidades": 30}, {"fecha": f1, "plato_id": "limonada-coco", "unidades": 10},
+             {"fecha": f2, "plato_id": "pollo-asado", "unidades": 20},
+             {"fecha": f3, "plato_id": "pollo-asado", "unidades": 2, "dia_raro": "Paro"},
+             {"fecha": f3, "plato_id": "no-existe", "unidades": 99}]
+    consultas = []
+    original = datos.ventas_entre
+    datos.ventas_entre = lambda _r, d, h: consultas.append((d, h)) or [dict(f) for f in filas]
+    try:
+        estado, r, _ = llamar("GET", "/stats", {"days": "7"})
+        assert estado == 200 and consultas[-1] == ((hoy - timedelta(days=6)).isoformat(), hoy.isoformat())
+        precio = {p["id"]: p["precio"] for p in DEMO["platos"]}
+        assert r["totales"]["porciones"] == 62 and r["totales"]["dias_con_ventas"] == 3
+        assert r["totales"]["ingresos"] == 52 * precio["pollo-asado"] + 10 * precio["limonada-coco"]
+        assert [d["fecha"] for d in r["dias"]] == [f3, f2, f1] and r["dias"][0]["dia_raro"] == "Paro"
+        assert r["platos"][0] == {"plato_id": "pollo-asado", "nombre": next(p["nombre"] for p in DEMO["platos"] if p["id"] == "pollo-asado"),
+                                  "porciones": 52, "ingresos": 52 * precio["pollo-asado"]}
+        assert r["precision"]["dias"] == 2 and 0 <= r["precision"]["acierto_pct"] <= 100  # el día raro no cuenta
+        assert len(r["semana"]) == 7 and r["semana"][0]["dia"] == "lunes"
+        assert llamar("GET", "/stats", {"days": "3"})[0] == 400 and llamar("GET", "/stats", {"days": "x"})[0] == 400
+        datos.ventas_entre = lambda *_: []
+        estado, r, _ = llamar("GET", "/stats")
+        assert estado == 200 and r["dias"] == [] and r["precision"] is None and r["totales"]["promedio_diario"] == 0
+    finally:
+        datos.ventas_entre = original
 
 
 def test_aprendizaje_por_dia_y_reciente():

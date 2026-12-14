@@ -325,6 +325,34 @@ paths:
                   ingredientes_nuevos: { type: array, items: { $ref: '#/components/schemas/Ingrediente' } }
         '400': { $ref: '#/components/responses/Error400' }
         '409': { description: El plato o un ingrediente nuevo ya existe }
+  /stats:
+    get:
+      summary: Estadísticas de ventas (lo que llega por POST /sales)
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 7, maximum: 90, default: 30 } }
+      responses:
+        '200':
+          description: Resumen del periodo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  desde: { type: string, format: date }
+                  hasta: { type: string, format: date }
+                  simulado: { type: boolean }
+                  totales: { type: object, properties: { porciones: { type: integer }, ingresos: { type: number }, dias_con_ventas: { type: integer }, promedio_diario: { type: integer } } }
+                  precision: { type: object, nullable: true, properties: { acierto_pct: { type: integer }, dias: { type: integer } } }
+                  dias:
+                    type: array
+                    items: { type: object, properties: { fecha: { type: string, format: date }, porciones: { type: integer }, ingresos: { type: number }, pronostico: { type: integer }, lluvia: { type: boolean }, dia_raro: { type: string, nullable: true } } }
+                  platos:
+                    type: array
+                    items: { type: object, properties: { plato_id: { type: string }, nombre: { type: string }, porciones: { type: integer }, ingresos: { type: number } } }
+                  semana:
+                    type: array
+                    items: { type: object, properties: { dia: { type: string }, promedio: { type: integer, nullable: true } } }
+        '400': { $ref: '#/components/responses/Error400' }
   /sales:
     post:
       summary: Registrar las ventas de un día (PreB aprende de ellas)
@@ -341,6 +369,7 @@ paths:
               properties:
                 date: { type: string, format: date }
                 lluvia: { type: boolean, description: Si llovió ese día. Evita confundir el efecto de la lluvia con un cambio de demanda. }
+                dia_raro: { description: 'true o un motivo corto (paro, partido, evento). La venta se guarda marcada pero no enseña.', oneOf: [{ type: boolean }, { type: string, maxLength: 80 }] }
                 items:
                   type: array
                   items:

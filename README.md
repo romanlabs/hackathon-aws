@@ -17,6 +17,7 @@ PreB le dice al dueño de un restaurante pequeño, cada noche, **qué comprar, c
 - **Redacción:** Amazon Bedrock (Nova Lite) escribe las recomendaciones y responde el chat en español sencillo. Si escribe un número que no está en el plan, el texto se descarta y se usa la plantilla.
 - **Aprende con el uso:** cada venta que registra el dueño (o su sistema de caja por la API) se compara con lo pronosticado y corrige el pronóstico de ese plato, por día de la semana y con más peso para lo reciente ("según tus ventas +15%"). Los días raros (paro, partido, evento) se marcan y no enseñan. Así se adapta a cada restaurante aunque el modelo se haya entrenado con datos simulados.
 - **Simulador "¿Y si…?":** lluvia, festivo y quincena recalculan el plan en vivo.
+- **Estadísticas:** gráficas de lo vendido frente a lo pronosticado, tus días buenos y malos de la semana, los platos más vendidos y el acierto del pronóstico. Si un sistema de caja o facturación envía sus ventas a la API, todo se ve aquí.
 - **API para terceros:** un POS, una app de domicilios o un bot de WhatsApp pueden pedir el pronóstico con una clave de API, en plan Gratis o Pro.
 
 ## Arquitectura
@@ -66,6 +67,7 @@ Para conectar el portal a la API real, copia `portal/.env.example` a `portal/.en
 ├── backend/
 │   ├── src/preb/         Lambda: app.py (rutas), plan.py (cálculo), datos.py, redactar.py
 │   ├── ml/entrenar.py    Datos simulados, entrenamiento en SageMaker y Batch Transform
+│   ├── ml/sembrar_ventas.py  Ventas simuladas de las últimas semanas para Estadísticas
 │   ├── scripts/          cargar_demo.py (restaurante demo en DynamoDB)
 │   ├── seed/demo.json    Platos, recetas e inventario de la demo
 │   ├── tests/            Pruebas sin AWS

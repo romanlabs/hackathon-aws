@@ -6,7 +6,7 @@ import math
 import os
 import re
 import unicodedata
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from preb import datos
 from preb.plan import (APRENDIZAJE_MAX_DIAS, _round, ajuste_aprendido, calcular_plan, cantidad, es_nuevo,
@@ -183,6 +183,67 @@ def _aprender(rest: str, fecha: str, llovio: bool, items: list[dict], platos: di
     return salida
 
 
+def _estadisticas(rest: str, dias: int) -> dict:
+    """Ventas de los últimos días: lo que llega por POST /sales (del portal o de un sistema de caja).
+
+    Cada día trae lo vendido, los ingresos y lo que pronosticaba el modelo (sin el ajuste aprendido,
+    para medir honestamente al modelo). La precisión excluye los días raros.
+    """
+    hasta = date.fromisoformat(_hoy())
+    desde = hasta - timedelta(days=dias - 1)
+    ventas = datos.ventas_entre(rest, desde.isoformat(), hasta.isoformat())
+    platos = {p["id"]: p for p in datos.platos(rest)}
+    por_dia: dict[str, dict] = {}
+    por_plato: dict[str, dict] = {}
+    for v in ventas:
+        p = platos.get(v["plato_id"])
+        if not p:
+            continue
+        u = int(v["unidades"])
+        d = por_dia.setdefault(v["fecha"], {"porciones": 0, "ingresos": 0.0, "vendidos": {}, "dia_raro": None,
+                                            "simulado": False, "lluvia": False})
+        d["lluvia"] = d["lluvia"] or v.get("lluvia") is True
+        d["porciones"] += u
+        d["ingresos"] += u * p["precio"]
+        d["vendidos"][v["plato_id"]] = u
+        d["dia_raro"] = d["dia_raro"] or v.get("dia_raro")
+        d["simulado"] = d["simulado"] or bool(v.get("simulado"))
+        pp = por_plato.setdefault(v["plato_id"], {"plato_id": v["plato_id"], "nombre": p["nombre"], "porciones": 0, "ingresos": 0.0})
+        pp["porciones"] += u
+        pp["ingresos"] += u * p["precio"]
+
+    salida_dias, error_abs, base = [], 0.0, 0.0
+    semana = [[0, 0] for _ in range(7)]  # [porciones, días] por día de la semana (0 = domingo)
+    for f in sorted(por_dia):
+        d = por_dia[f]
+        lista = [platos[pid] for pid in d["vendidos"]]
+        esc_f = {**escenario_por_defecto(f), "lluvia": d["lluvia"]}
+        pron = pronosticar(lista, esc_f, datos.predicciones(rest, f), aprender=False)
+        esperado = sum(x["unidades"] for x in pron)
+        if not d["dia_raro"]:
+            error_abs += sum(abs(d["vendidos"][x["plato_id"]] - x["unidades"]) for x in pron)
+            base += esperado
+            semana[_dow(f)][0] += d["porciones"]
+            semana[_dow(f)][1] += 1
+        salida_dias.append({"fecha": f, "porciones": d["porciones"], "ingresos": _round(d["ingresos"]),
+                            "pronostico": esperado, "lluvia": d["lluvia"], "dia_raro": d["dia_raro"]})
+    total_p = sum(d["porciones"] for d in salida_dias)
+    total_i = sum(d["ingresos"] for d in salida_dias)
+    orden = [1, 2, 3, 4, 5, 6, 0]  # de lunes a domingo
+    return {
+        "desde": desde.isoformat(), "hasta": hasta.isoformat(),
+        "simulado": any(d["simulado"] for d in por_dia.values()),
+        "totales": {"porciones": total_p, "ingresos": total_i, "dias_con_ventas": len(salida_dias),
+                    "promedio_diario": _round(total_p / len(salida_dias)) if salida_dias else 0},
+        "precision": ({"acierto_pct": max(0, _round((1 - error_abs / base) * 100)), "dias": sum(1 for d in salida_dias if not d["dia_raro"])}
+                      if base else None),
+        "dias": salida_dias,
+        "platos": sorted(({**p, "ingresos": _round(p["ingresos"])} for p in por_plato.values()),
+                         key=lambda p: (-p["porciones"], p["plato_id"])),
+        "semana": [{"dia": DIAS[i], "promedio": _round(semana[i][0] / semana[i][1]) if semana[i][1] else None} for i in orden],
+    }
+
+
 def _olvidar_dia(rest: str, fecha: str, items: list[dict], platos: dict[str, dict]) -> None:
     """Si ese día ya había enseñado algo (se registró antes como normal), se quita del aprendizaje."""
     for pid in {i["plato_id"] for i in items}:
@@ -281,6 +342,12 @@ def manejar(evento: dict, _contexto=None) -> dict:
         if recurso == "/recommendations" and metodo == "GET":
             return respuesta(200, _plan(rest, _escenario(q), _bool(q.get("redactar"), True)))
 
+        if recurso == "/stats" and metodo == "GET":
+            dias = q.get("days", "30")
+            if not str(dias).isdigit() or not 7 <= int(dias) <= 90:
+                raise ErrorCliente(400, "days debe ser un número entre 7 y 90")
+            return respuesta(200, _estadisticas(rest, int(dias)))
+
         if recurso == "/dishes" and metodo == "GET":
             return respuesta(200, {"dishes": datos.platos(rest)})
 
@@ -335,7 +402,7 @@ def manejar(evento: dict, _contexto=None) -> dict:
             if raro is not None and not (isinstance(raro, bool) or (isinstance(raro, str) and len(raro.strip()) <= 80)):
                 raise ErrorCliente(400, "dia_raro debe ser true, false o un motivo corto")
             raro = (raro.strip() or "día raro") if isinstance(raro, str) else ("día raro" if raro else None)
-            guardadas = datos.guardar_ventas(rest, esc["fecha"], items, raro)
+            guardadas = datos.guardar_ventas(rest, esc["fecha"], items, raro, bool(llovio))
             # Platos nuevos: cuentan días con ventas hasta llegar a 14 (ver plan.DIAS_PARA_MODELO).
             for pid in {i["plato_id"] for i in items}:
                 if es_nuevo(platos[pid]):

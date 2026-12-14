@@ -8,15 +8,17 @@ import Panel from './views/Panel'
 import Inventario from './views/Inventario'
 import Ventas from './views/Ventas'
 import Chat from './views/Chat'
+import Estadisticas from './views/Estadisticas'
 import Desarrolladores from './views/Desarrolladores'
 
-type Vista = 'panel' | 'ventas' | 'inventario' | 'chat' | 'dev'
+type Vista = 'panel' | 'ventas' | 'stats' | 'inventario' | 'chat' | 'dev'
 
 // Glifos de barra lateral al estilo SF Symbols, tintados con el color de acento (como en macOS)
 const t = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
 const GLIFO: Record<Vista, React.ReactNode> = {
   panel: <svg viewBox="0 0 24 24" {...t}><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" /><rect x="13.5" y="13.5" width="7" height="7" rx="2" /></svg>,
-  ventas: <svg viewBox="0 0 24 24" {...t}><rect x="4" y="12.5" width="4" height="8" rx="1.2" /><rect x="10" y="7.5" width="4" height="13" rx="1.2" /><rect x="16" y="3.5" width="4" height="17" rx="1.2" /></svg>,
+  ventas: <svg viewBox="0 0 24 24" {...t}><path d="M6 3.5h12v17l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z" /><path d="M9 8h6M9 11.5h6M9 15h3.5" /></svg>,
+  stats: <svg viewBox="0 0 24 24" {...t}><rect x="4" y="12.5" width="4" height="8" rx="1.2" /><rect x="10" y="7.5" width="4" height="13" rx="1.2" /><rect x="16" y="3.5" width="4" height="17" rx="1.2" /></svg>,
   inventario: <svg viewBox="0 0 24 24" {...t}><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z" /><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9M7.8 5.3l8.5 4.5" /></svg>,
   chat: <svg viewBox="0 0 24 24" {...t}><path d="M12 4c4.7 0 8.5 3.1 8.5 7s-3.8 7-8.5 7c-.9 0-1.8-.1-2.6-.3L5 19.5l1.1-3.6C4.5 14.6 3.5 12.9 3.5 11c0-3.9 3.8-7 8.5-7z" /></svg>,
   dev: <svg viewBox="0 0 24 24" {...t}><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15" /></svg>,
@@ -25,6 +27,7 @@ const GLIFO: Record<Vista, React.ReactNode> = {
 const VISTAS: { id: Vista; nombre: string; corto: string }[] = [
   { id: 'panel', nombre: 'Panel del día', corto: 'Hoy' },
   { id: 'ventas', nombre: 'Ventas del día', corto: 'Ventas' },
+  { id: 'stats', nombre: 'Estadísticas', corto: 'Datos' },
   { id: 'inventario', nombre: 'Inventario y recetas', corto: 'Inventario' },
   { id: 'chat', nombre: 'Chat con el copiloto', corto: 'Copiloto' },
   { id: 'dev', nombre: 'Desarrolladores', corto: 'API' },
@@ -136,6 +139,7 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
             escenario={escenario} setEscenario={setEscenario} />
         )}
         {vista === 'ventas' && <Ventas platos={platos} guardar={ventas} />}
+        {vista === 'stats' && <Estadisticas platos={platos} />}
         {vista === 'inventario' && <Inventario platos={platos} inventario={inventario} guardar={guardar} crearPlato={nuevoPlato} plan={plan} />}
         {vista === 'chat' && !plan && !error && <p className="cargando" role="status">Preparando el plan del día…</p>}
         {vista === 'chat' && plan && (
