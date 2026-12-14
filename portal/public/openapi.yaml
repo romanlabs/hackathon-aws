@@ -110,7 +110,10 @@ components:
         nombre: { type: string }
         categoria: { type: string }
         precio: { type: number }
-        base: { type: number }
+        base: { type: number, description: Porciones en un jueves normal }
+        venta_estimada: { type: number, description: 'Solo platos creados con POST /dishes. Con menos de 14 días de ventas, el pronóstico parte de este valor' }
+        dias_con_venta: { type: integer, description: Días con ventas registradas (solo platos nuevos) }
+        creado: { type: string, format: date }
         efectos:
           type: object
           properties:
@@ -189,7 +192,7 @@ paths:
               type: object
               required: [message]
               properties:
-                message: { type: string, example: ¿Qué hago con el pollo que me sobró? }
+                message: { type: string, example: '¿Qué hago con el pollo que me sobró?' }
                 history:
                   type: array
                   items:
@@ -256,9 +259,64 @@ paths:
                 type: object
                 properties:
                   dishes: { type: array, items: { $ref: '#/components/schemas/Plato' } }
+    post:
+      summary: Crear un plato
+      description: >
+        Los factores de lluvia, festivo, quincena y fin de semana son el promedio de los platos de su categoría.
+        Hasta tener 14 días de ventas, el pronóstico es la venta estimada ajustada con esos factores.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, precio, venta_estimada, receta]
+              properties:
+                nombre: { type: string, minLength: 1, maxLength: 80 }
+                categoria: { type: string, enum: [Plato fuerte, Sopa, Bebida, Postre, Rápida], default: Plato fuerte }
+                precio: { type: number, minimum: 0 }
+                venta_estimada: { type: number, minimum: 0, description: Porciones en un jueves normal }
+                receta:
+                  type: array
+                  minItems: 1
+                  maxItems: 30
+                  items:
+                    oneOf:
+                      - type: object
+                        required: [ingrediente_id, cantidad]
+                        properties:
+                          ingrediente_id: { type: string }
+                          cantidad: { type: number, exclusiveMinimum: 0, description: Por porción, en la unidad del ingrediente }
+                      - type: object
+                        required: [nuevo, cantidad]
+                        properties:
+                          cantidad: { type: number, exclusiveMinimum: 0 }
+                          nuevo:
+                            type: object
+                            required: [nombre, unidad, costo]
+                            properties:
+                              nombre: { type: string }
+                              unidad: { type: string, enum: [g, ml, und] }
+                              costo: { type: number, minimum: 0, description: Pesos por kg, litro o unidad }
+                              compra_minima: { type: number, exclusiveMinimum: 0, default: 1 }
+                              stock: { type: number, minimum: 0, default: 0 }
+                              vence_en_dias: { type: integer, minimum: 0, default: 99 }
+      responses:
+        '201':
+          description: Creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dish: { $ref: '#/components/schemas/Plato' }
+                  ingredientes_nuevos: { type: array, items: { $ref: '#/components/schemas/Ingrediente' } }
+        '400': { $ref: '#/components/responses/Error400' }
+        '409': { description: El plato o un ingrediente nuevo ya existe }
   /sales:
     post:
       summary: Registrar las ventas de un día
+      description: La fecha no puede ser futura. Cada plato_id debe existir. Volver a enviar el mismo día y plato reemplaza el valor.
       requestBody:
         required: true
         content:

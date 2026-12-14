@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { API_KEY, API_URL, MODO } from '../lib/api'
-import { manana } from '../lib/plan'
+import { hoyColombia, manana } from '../lib/plan'
 
 const ENDPOINTS = [
   ['GET', '/forecast?date=', 'Predicción por plato para una fecha (acepta lluvia, festivo y quincena para simular)'],
@@ -8,7 +8,8 @@ const ENDPOINTS = [
   ['POST', '/chat', 'Pregunta libre al copiloto'],
   ['GET / PUT', '/inventory', 'Consultar y actualizar el inventario'],
   ['GET', '/dishes', 'Platos y recetas (gramos por porción)'],
-  ['POST', '/sales', 'Registrar las ventas del día'],
+  ['POST', '/dishes', 'Crear un plato: nombre, precio, ingredientes con gramos por porción y venta diaria estimada'],
+  ['POST', '/sales', 'Registrar las ventas del día: fecha y unidades vendidas por plato'],
 ]
 
 const PLANES = [
@@ -26,6 +27,10 @@ export default function Desarrolladores() {
   const oculta = API_KEY ? API_KEY.slice(0, 4) + '•'.repeat(16) + API_KEY.slice(-4) : 'sin clave (modo demo)'
   const fecha = manana()
   const curl = `curl "${API_URL}/recommendations?date=${fecha}&lluvia=true" \\\n  -H "x-api-key: ${ver ? clave : 'TU_CLAVE_DE_API'}"`
+  const ventas = `curl -X POST "${API_URL}/sales" \\\n  -H "x-api-key: TU_CLAVE_DE_API" -H "content-type: application/json" \\\n  -d '{"date": "${hoyColombia()}", "items": [{"plato_id": "pollo-asado", "unidades": 28}]}'`
+  const plato = `curl -X POST "${API_URL}/dishes" \\\n  -H "x-api-key: TU_CLAVE_DE_API" -H "content-type: application/json" \\\n  -d '{"nombre": "Ajiaco", "categoria": "Sopa", "precio": 22000, "venta_estimada": 12,
+       "receta": [{"ingrediente_id": "papa", "cantidad": 250},
+                  {"nuevo": {"nombre": "Guascas", "unidad": "g", "costo": 30000}, "cantidad": 2}]}'`
   const js = `const r = await fetch(
   "${API_URL}/forecast?date=${fecha}",
   { headers: { "x-api-key": process.env.PREB_API_KEY } }
@@ -64,7 +69,7 @@ for accion in r.json()["acciones"]:
           <table className="apilada">
             <tbody>
               {ENDPOINTS.map(([m, r, d]) => (
-                <tr key={r}><td><span className="chip">{m}</span></td><td><code>{r}</code></td><td className="peq suave">{d}</td></tr>
+                <tr key={m + r}><td><span className="chip">{m}</span></td><td><code>{r}</code></td><td className="peq suave">{d}</td></tr>
               ))}
             </tbody>
           </table>
@@ -88,6 +93,10 @@ for accion in r.json()["acciones"]:
         <h2>Ejemplos</h2>
         <h3>curl</h3>
         <pre className="codigo" tabIndex={0}><code>{curl}</code></pre>
+        <h3>Registrar ventas</h3>
+        <pre className="codigo" tabIndex={0}><code>{ventas}</code></pre>
+        <h3>Crear un plato</h3>
+        <pre className="codigo" tabIndex={0}><code>{plato}</code></pre>
         <h3>JavaScript</h3>
         <pre className="codigo" tabIndex={0}><code>{js}</code></pre>
         <h3>Python</h3>

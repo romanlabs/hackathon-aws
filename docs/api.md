@@ -36,6 +36,7 @@ Se aceptan como verdadero `1`, `true`, `si`, `sí` y `yes`; cualquier otro valor
 | `GET /inventory` | Inventario actual | `200 {inventory[]}` |
 | `PUT /inventory` | Actualiza existencias. Cuerpo: `{items: [{id, stock, vence_en_dias}]}` | `200 {actualizados}` |
 | `GET /dishes` | Platos con recetas y efectos | `200 {dishes[]}` |
+| `POST /dishes` | Crea un plato. Cuerpo: `{nombre, categoria?, precio, venta_estimada, receta: [{ingrediente_id, cantidad} \| {nuevo: {nombre, unidad, costo, compra_minima?, stock?, vence_en_dias?}, cantidad}]}` | `201 {dish, ingredientes_nuevos[]}` |
 | `POST /sales` | Guarda las ventas de un día. Cuerpo: `{date, items: [{plato_id, unidades}]}` | `201 {guardadas}` |
 
 Cada elemento de `forecast` trae `plato_id`, `unidades`, `minimo`, `maximo`, `normal` y `motivos`. Cada acción trae `tipo` (`comprar`, `preparar`, `promocionar` o `alerta`), `ref`, `que`, `cuanto` y `por_que`.
@@ -43,7 +44,10 @@ Cada elemento de `forecast` trae `plato_id`, `unidades`, `minimo`, `maximo`, `no
 Reglas de validación:
 
 - `PUT /inventory`: `items` no vacío, máximo 200; `id` texto, `stock` y `vence_en_dias` números mayores o iguales a 0.
-- `POST /sales`: `date` obligatoria; `items` no vacío, máximo 200; `unidades` entero entre 0 y 100000.
+- `POST /sales`: `date` obligatoria y no futura (hora de Colombia); `items` no vacío, máximo 200; `plato_id` debe existir; `unidades` entero entre 0 y 100000. Volver a enviar el mismo día y plato reemplaza el valor.
+- `POST /dishes`: `nombre` de 1 a 80 caracteres (el `id` es el nombre sin tildes ni espacios: `Ajiaco santafereño` → `ajiaco-santafereno`); `categoria` una de `Plato fuerte`, `Sopa`, `Bebida`, `Postre`, `Rápida` (por defecto `Plato fuerte`); `precio` y `venta_estimada` números ≥ 0; `receta` de 1 a 30 líneas con `cantidad` > 0 por porción, en la unidad del ingrediente. Cada `ingrediente_id` debe existir en el inventario; un ingrediente `nuevo` necesita `nombre`, `unidad` (`g`, `ml` o `und`) y `costo`, y se crea en el inventario en la misma operación (con `stock` 0 si no se envía). Plato e ingredientes nuevos se guardan juntos o no se guarda nada.
+
+**Pronóstico de un plato nuevo.** Mientras tenga menos de 14 días con ventas registradas en `POST /sales`, su venta normal es `venta_estimada` (porciones de un jueves normal) × el factor del día de la semana, y encima se aplican lluvia, festivo y quincena con el promedio de los factores de su categoría. No se usa la predicción de SageMaker y el motivo dice `plato nuevo: venta estimada`.
 - `POST /chat`: `message` obligatorio; el historial usa `{rol: "usuario" | "copiloto", texto}` y se toman los últimos mensajes.
 
 ## Errores
@@ -52,9 +56,10 @@ El cuerpo siempre es `{"error": "mensaje"}`.
 
 | Código | Cuándo |
 | --- | --- |
-| 400 | `date` con formato o valor inválido, cuerpo que no es JSON u objeto, `items` inválidos, falta `message` o `date` |
+| 400 | `date` con formato o valor inválido o futura en ventas, cuerpo que no es JSON u objeto, `items` inválidos, plato que no existe, receta o ingrediente inválido, falta `message` o `date` |
 | 403 | Falta `x-api-key` o no es válida (responde API Gateway) |
 | 404 | Ruta inexistente, restaurante sin platos o ingrediente que no existe en `PUT /inventory` |
+| 409 | `POST /dishes` con un plato o un ingrediente nuevo que ya existe |
 | 429 | Se superó la cuota o la tasa del plan de uso (responde API Gateway) |
 | 500 | `Error interno` (el detalle queda solo en los registros de CloudWatch) |
 | 503 | `POST /chat` cuando Bedrock no está disponible o no responde |

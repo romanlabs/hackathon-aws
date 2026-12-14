@@ -34,6 +34,37 @@ export interface Plato {
   base: number // porciones en un jueves normal
   efectos: Efectos
   receta: LineaReceta[]
+  // Solo platos creados con POST /dishes: hasta 14 días de ventas su pronóstico es la venta estimada.
+  venta_estimada?: number
+  dias_con_venta?: number
+  creado?: string // AAAA-MM-DD
+}
+
+export const CATEGORIAS: Plato['categoria'][] = ['Plato fuerte', 'Sopa', 'Bebida', 'Postre', 'Rápida']
+
+// Cuerpo de POST /dishes: cada línea usa un ingrediente del inventario o crea uno nuevo.
+export interface IngredienteNuevo {
+  nombre: string
+  unidad: Unidad
+  costo: number
+  compra_minima: number
+  stock: number
+  vence_en_dias: number
+}
+
+export type LineaNueva = { ingrediente_id: string; cantidad: number } | { nuevo: IngredienteNuevo; cantidad: number }
+
+export interface PlatoNuevo {
+  nombre: string
+  categoria: Plato['categoria']
+  precio: number
+  venta_estimada: number
+  receta: LineaNueva[]
+}
+
+export interface Venta {
+  plato_id: string
+  unidades: number
 }
 
 export interface Escenario {

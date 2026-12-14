@@ -1,8 +1,8 @@
 // Cliente de la API de PreB. Si no hay VITE_API_URL, el portal funciona en modo demo:
 // calcula el plan en el navegador con los datos simulados, con la misma lógica que el backend.
 import { INGREDIENTES, PLATOS } from '../data/demo'
-import { cantidad, calcularPlan, fechaLarga, pesos, porciones } from './plan'
-import type { Escenario, Ingrediente, MensajeChat, Plan, Plato } from './types'
+import { cantidad, calcularPlan, efectosPromedio, fechaLarga, hoyColombia, pesos, porciones, slug } from './plan'
+import type { Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Venta } from './types'
 
 const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
 const CLAVE = import.meta.env.VITE_API_KEY as string | undefined
@@ -46,12 +46,63 @@ function qs(e: Escenario): string {
   return p.toString()
 }
 
-// Inventario en memoria para el modo demo (se pierde al recargar).
+// Inventario, platos y ventas en memoria para el modo demo (se pierden al recargar).
 let inventarioDemo: Ingrediente[] = INGREDIENTES.map((i) => ({ ...i }))
+let platosDemo: Plato[] = PLATOS
+const ventasDemo = new Map<string, number>() // "fecha#plato_id" -> unidades
 
 export async function obtenerPlatos(): Promise<Plato[]> {
-  if (MODO === 'demo') return PLATOS
+  if (MODO === 'demo') return platosDemo
   return (await llamar<{ dishes: Plato[] }>('/dishes')).dishes
+}
+
+export async function guardarVentas(fecha: string, items: Venta[]): Promise<number> {
+  if (MODO === 'demo') {
+    if (fecha > hoyColombia()) throw new Error('No se pueden registrar ventas de una fecha futura')
+    for (const v of items) {
+      const plato = platosDemo.find((p) => p.id === v.plato_id)
+      if (!plato) throw new Error(`El plato ${v.plato_id} no existe`)
+      // Mismo conteo que el backend: un día con ventas registradas, sin contar dos veces el mismo día.
+      if (plato.venta_estimada !== undefined && !ventasDemo.has(`${fecha}#${v.plato_id}`)) {
+        platosDemo = platosDemo.map((p) => (p.id === v.plato_id ? { ...p, dias_con_venta: (p.dias_con_venta ?? 0) + 1 } : p))
+      }
+      ventasDemo.set(`${fecha}#${v.plato_id}`, v.unidades)
+    }
+    return items.length
+  }
+  return (await llamar<{ guardadas: number }>('/sales', { method: 'POST', body: JSON.stringify({ date: fecha, items }) })).guardadas
+}
+
+// Ventas ya registradas en esta sesión (solo modo demo; la API no tiene GET /sales).
+export function ventasGuardadasDemo(fecha: string): Map<string, number> {
+  const m = new Map<string, number>()
+  for (const [k, u] of ventasDemo) if (k.startsWith(`${fecha}#`)) m.set(k.slice(fecha.length + 1), u)
+  return m
+}
+
+export async function crearPlato(nuevo: PlatoNuevo): Promise<Plato> {
+  if (MODO === 'api') return (await llamar<{ dish: Plato }>('/dishes', { method: 'POST', body: JSON.stringify(nuevo) })).dish
+  // Modo demo: las mismas reglas que valida el backend en POST /dishes.
+  const id = slug(nuevo.nombre)
+  if (!id) throw new Error('El nombre necesita letras o números')
+  if (platosDemo.some((p) => p.id === id)) throw new Error(`Ya existe un plato con el id ${id}`)
+  const receta = nuevo.receta.map((l) => {
+    if ('nuevo' in l) {
+      const ingId = slug(l.nuevo.nombre)
+      if (!ingId) throw new Error('El ingrediente nuevo necesita letras o números en el nombre')
+      if (inventarioDemo.some((i) => i.id === ingId)) throw new Error(`El ingrediente ${ingId} ya existe: elígelo de la lista`)
+      inventarioDemo = [...inventarioDemo, { id: ingId, ...l.nuevo }]
+      return { ingrediente_id: ingId, cantidad: l.cantidad }
+    }
+    return { ingrediente_id: l.ingrediente_id, cantidad: l.cantidad }
+  })
+  const plato: Plato = {
+    id, nombre: nuevo.nombre.trim(), categoria: nuevo.categoria, precio: nuevo.precio,
+    base: nuevo.venta_estimada, venta_estimada: nuevo.venta_estimada, dias_con_venta: 0, creado: hoyColombia(),
+    efectos: efectosPromedio(platosDemo, nuevo.categoria), receta,
+  }
+  platosDemo = [...platosDemo, plato]
+  return plato
 }
 
 export async function obtenerInventario(): Promise<Ingrediente[]> {
@@ -73,9 +124,27 @@ export async function guardarInventario(items: Ingrediente[]): Promise<void> {
   })
 }
 
-export async function obtenerPlan(esc: Escenario, platos: Plato[], inv: Ingrediente[]): Promise<Plan> {
+// Planes ya redactados por Bedrock, por escenario: volver a un interruptor ya probado es instantáneo.
+const planesRedactados = new Map<string, Plan>()
+
+// Los números salen de DynamoDB y SageMaker en ~0,3 s; la redacción de Bedrock tarda 2-4 s.
+// Por eso el portal pide primero el plan sin redactar (redactar=false) y luego el redactado.
+export function planEnCache(esc: Escenario): Plan | undefined {
+  return planesRedactados.get(qs(esc))
+}
+
+export async function obtenerPlan(esc: Escenario, platos: Plato[], inv: Ingrediente[], redactar = true): Promise<Plan> {
   if (MODO === 'demo') return calcularPlan(platos, inv, esc)
-  return llamar<Plan>(`/recommendations?${qs(esc)}`)
+  const clave = qs(esc)
+  if (redactar && planesRedactados.has(clave)) return planesRedactados.get(clave)!
+  const plan = await llamar<Plan>(`/recommendations?${clave}${redactar ? '' : '&redactar=false'}`)
+  if (redactar) planesRedactados.set(clave, plan)
+  return plan
+}
+
+// El inventario cambió: los planes guardados ya no sirven.
+export function olvidarPlanes(): void {
+  planesRedactados.clear()
 }
 
 export async function preguntar(historial: MensajeChat[], esc: Escenario, plan: Plan,

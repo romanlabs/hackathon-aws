@@ -5,16 +5,20 @@ import json
 import math
 import os
 import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 
 from preb import datos
-from preb.plan import calcular_plan, escenario_por_defecto, pronosticar
+from preb.plan import _round, calcular_plan, es_nuevo, escenario_por_defecto, pronosticar
 
 COLOMBIA = timezone(timedelta(hours=-5))
 ORIGEN = os.environ.get("CORS_ORIGEN", "*")
 REDACTAR = os.environ.get("REDACTAR_CON_BEDROCK", "true") == "true"
 _FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _cache_redaccion: dict[str, dict] = {}
+CATEGORIAS = ("Plato fuerte", "Sopa", "Bebida", "Postre", "Rápida")
+UNIDADES = ("g", "ml", "und")
+EFECTOS = ("lluvia", "festivo", "quincena", "fin_de_semana")
 
 
 class ErrorCliente(Exception):
@@ -61,6 +65,95 @@ def _escenario(q: dict) -> dict:
         "festivo": _bool(q.get("festivo"), base["festivo"]),
         "quincena": _bool(q.get("quincena"), base["quincena"]),
     }
+
+
+def _hoy() -> str:
+    return datetime.now(COLOMBIA).date().isoformat()
+
+
+def _slug(texto: str) -> str:
+    """'Ajiaco santafereño' -> 'ajiaco-santafereno'."""
+    t = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:60].strip("-")
+
+
+def _texto(v, campo: str, maximo: int = 80) -> str:
+    if not isinstance(v, str) or not v.strip() or len(v.strip()) > maximo:
+        raise ErrorCliente(400, f"{campo} es obligatorio y tiene máximo {maximo} caracteres")
+    return v.strip()
+
+
+def _cifra(v, campo: str, maximo: float, positivo: bool = False) -> float:
+    if not _numero(v) or v > maximo or (positivo and v <= 0):
+        raise ErrorCliente(400, f"{campo} debe ser un número {'mayor que 0' if positivo else '>= 0'} y hasta {maximo:g}")
+    return v
+
+
+def efectos_promedio(platos: list[dict], categoria: str) -> dict:
+    """Factores de un plato sin historial: el promedio de su categoría (o de todos si la categoría está vacía)."""
+    grupo = [p for p in platos if p.get("categoria") == categoria] or platos
+    if not grupo:
+        return {k: 1.0 for k in EFECTOS}
+    # Redondeo a 2 decimales igual que Math.round del portal (no el bancario de Python).
+    return {k: _round(sum(p["efectos"][k] for p in grupo) / len(grupo) * 100) / 100 for k in EFECTOS}
+
+
+def _nuevo_plato(c: dict, platos: list[dict], inventario: list[dict]) -> tuple[dict, list[dict]]:
+    """Valida el cuerpo de POST /dishes. Devuelve (plato, ingredientes nuevos)."""
+    nombre = _texto(c.get("nombre"), "nombre")
+    plato_id = _slug(nombre)
+    if not plato_id:
+        raise ErrorCliente(400, "nombre debe tener letras o números")
+    if plato_id in {p["id"] for p in platos}:
+        raise ErrorCliente(409, f"Ya existe un plato con el id {plato_id}")
+    categoria = c.get("categoria") or "Plato fuerte"
+    if categoria not in CATEGORIAS:
+        raise ErrorCliente(400, f"categoria debe ser una de: {', '.join(CATEGORIAS)}")
+    precio = _cifra(c.get("precio"), "precio", 10_000_000)
+    estimada = _cifra(c.get("venta_estimada"), "venta_estimada", 10_000)
+
+    receta_in = c.get("receta")
+    if not isinstance(receta_in, list) or not 1 <= len(receta_in) <= 30:
+        raise ErrorCliente(400, "receta debe tener entre 1 y 30 ingredientes")
+    inv_ids = {i["id"] for i in inventario}
+    receta, nuevos = [], []
+    for linea in receta_in:
+        if not isinstance(linea, dict):
+            raise ErrorCliente(400, "Cada línea de receta es {ingrediente_id, cantidad} o {nuevo: {...}, cantidad}")
+        cant = _cifra(linea.get("cantidad"), "cantidad por porción", 100_000, positivo=True)
+        if isinstance(linea.get("nuevo"), dict):
+            n = linea["nuevo"]
+            nom = _texto(n.get("nombre"), "nombre del ingrediente nuevo")
+            ing_id = _slug(nom)
+            if not ing_id:
+                raise ErrorCliente(400, "El ingrediente nuevo necesita letras o números en el nombre")
+            if ing_id in inv_ids:
+                raise ErrorCliente(409, f"El ingrediente {ing_id} ya existe: elígelo de la lista")
+            if n.get("unidad") not in UNIDADES:
+                raise ErrorCliente(400, "unidad del ingrediente nuevo debe ser g, ml o und")
+            vence = n.get("vence_en_dias", 99)
+            nuevos.append({
+                "id": ing_id, "nombre": nom, "unidad": n["unidad"],
+                "costo": _cifra(n.get("costo"), "costo del ingrediente", 10_000_000),
+                "compra_minima": _cifra(n.get("compra_minima", 1), "compra_minima", 1_000_000, positivo=True),
+                "stock": _cifra(n.get("stock", 0), "stock del ingrediente", 10_000_000),
+                "vence_en_dias": int(_cifra(vence, "vence_en_dias", 3650)),
+            })
+            inv_ids.add(ing_id)
+        elif isinstance(linea.get("ingrediente_id"), str) and linea["ingrediente_id"] in inv_ids:
+            ing_id = linea["ingrediente_id"]
+        else:
+            raise ErrorCliente(400, f"El ingrediente {linea.get('ingrediente_id')!r} no está en el inventario")
+        if any(l["ingrediente_id"] == ing_id for l in receta):
+            raise ErrorCliente(400, f"El ingrediente {ing_id} está repetido en la receta")
+        receta.append({"ingrediente_id": ing_id, "cantidad": cant})
+
+    plato = {
+        "id": plato_id, "nombre": nombre, "categoria": categoria, "precio": precio,
+        "base": estimada, "venta_estimada": estimada, "creado": _hoy(), "dias_con_venta": 0,
+        "efectos": efectos_promedio(platos, categoria), "receta": receta,
+    }
+    return plato, nuevos
 
 
 def _cuerpo(evento: dict) -> dict:
@@ -116,6 +209,14 @@ def manejar(evento: dict, _contexto=None) -> dict:
         if recurso == "/dishes" and metodo == "GET":
             return respuesta(200, {"dishes": datos.platos(rest)})
 
+        if recurso == "/dishes" and metodo == "POST":
+            plato, nuevos = _nuevo_plato(_cuerpo(evento), datos.platos(rest), datos.inventario(rest))
+            try:
+                datos.crear_plato(rest, plato, nuevos)
+            except datos.YaExiste:
+                raise ErrorCliente(409, "El plato o alguno de los ingredientes nuevos ya existe") from None
+            return respuesta(201, {"dish": plato, "ingredientes_nuevos": nuevos})
+
         if recurso == "/inventory" and metodo == "GET":
             return respuesta(200, {"inventory": datos.inventario(rest)})
 
@@ -146,7 +247,18 @@ def manejar(evento: dict, _contexto=None) -> dict:
                     and isinstance(i.get("unidades"), int) and not isinstance(i["unidades"], bool)
                     and 0 <= i["unidades"] <= 100000 for i in items):
                 raise ErrorCliente(400, "Envía date y items: [{plato_id, unidades}]")
-            return respuesta(201, {"guardadas": datos.guardar_ventas(rest, esc["fecha"], items)})
+            if esc["fecha"] > _hoy():
+                raise ErrorCliente(400, "No se pueden registrar ventas de una fecha futura")
+            platos = {p["id"]: p for p in datos.platos(rest)}
+            desconocidos = sorted({i["plato_id"] for i in items} - set(platos))
+            if desconocidos:
+                raise ErrorCliente(400, f"Platos que no existen: {', '.join(desconocidos[:5])}")
+            guardadas = datos.guardar_ventas(rest, esc["fecha"], items)
+            # Platos nuevos: cuentan días con ventas hasta llegar a 14 (ver plan.DIAS_PARA_MODELO).
+            for pid in {i["plato_id"] for i in items}:
+                if es_nuevo(platos[pid]):
+                    datos.registrar_dia_venta(rest, pid, esc["fecha"])
+            return respuesta(201, {"guardadas": guardadas})
 
         if recurso == "/chat" and metodo == "POST":
             from preb.redactar import responder_chat

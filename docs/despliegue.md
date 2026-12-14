@@ -20,6 +20,13 @@ sam build
 sam deploy --guided --stack-name preb --region us-east-2 --capabilities CAPABILITY_IAM
 ```
 
+En la cuenta de la demo la tabla de platos se llama `Preb-platos` (con P mayúscula). Al actualizar ese stack pasa siempre los parámetros; si no, `TablaPlatos` vuelve al valor por defecto `preb-platos` y la API se queda sin platos:
+
+```bash
+sam deploy --stack-name preb --region us-east-2 --capabilities CAPABILITY_IAM \
+  --parameter-overrides TablaPlatos=Preb-platos ModeloBedrock=us.amazon.nova-lite-v1:0 OrigenPortal='*'
+```
+
 Parámetros: `TablaPlatos=preb-platos`, `ModeloBedrock=us.amazon.nova-lite-v1:0` y `OrigenPortal` con el dominio de Amplify (usa `*` mientras no lo tengas). Los *Outputs* entregan `UrlApi`, `IdClaveDemo`, `IdClaveGratis`, `CognitoUserPoolId` y `CognitoClientId`.
 
 Valor de la clave del portal (no lo guardes en el repositorio):
