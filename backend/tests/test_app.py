@@ -12,8 +12,9 @@ class _BedrockFalso:
     respuestas: list[str] = []
 
     def converse(self, **_):
-        texto = self.respuestas.pop(0) if self.respuestas else "[]"
-        return {"output": {"message": {"content": [{"text": texto}]}}}
+        r = self.respuestas.pop(0) if self.respuestas else "[]"
+        contenido = r if isinstance(r, list) else [{"text": r}]  # lista: bloques de texto y toolUse
+        return {"output": {"message": {"content": contenido}}}
 
 
 bedrock = _BedrockFalso()
@@ -213,6 +214,79 @@ def test_chat_usa_bedrock():
                                                    "scenario": {"fecha": "2026-12-14", "lluvia": True}})
     assert estado == 200 and r["answer"] == "Compra 8 kg de pollo."
     assert llamar("POST", "/chat", cuerpo={"message": ""})[0] == 400
+
+
+def _herr(nombre, entrada):
+    return {"toolUse": {"toolUseId": "t1", "name": nombre, "input": entrada}}
+
+
+def test_chat_propone_cambios_sin_guardarlos():
+    inv_antes = [dict(i) for i in INV]
+    bedrock.respuestas = [[{"text": "<thinking>sumar pollo</thinking>Te propongo sumarlo al inventario."},
+                           _herr("ajustar_inventario", {"ingrediente_id": "pollo", "operacion": "sumar", "cantidad": 5, "unidad": "kg"})]]
+    estado, r, _ = llamar("POST", "/chat", cuerpo={"message": "llegaron 5 kg de pollo"})
+    assert estado == 200 and r["answer"] == "Te propongo sumarlo al inventario."
+    p = r["propuestas"][0]
+    assert p["tipo"] == "inventario" and p["datos"] == {"id": "pollo", "antes": 9000, "stock": 14000}
+    assert p["texto"] == "Pollo: 9 kg → 14 kg"
+    assert [dict(i) for i in INV] == inv_antes  # nada se guardó
+
+    # Solo herramienta, sin texto: la respuesta la pone el código.
+    bedrock.respuestas = [[_herr("registrar_ventas", {"items": [{"plato_id": "pollo-asado", "unidades": 30}, {"plato_id": "inventado", "unidades": 3}]})]]
+    estado, r, _ = llamar("POST", "/chat", cuerpo={"message": "hoy vendí 30 pollos"})
+    assert estado == 200 and r["answer"] == "Te dejo el cambio abajo para que lo confirmes."
+    v = r["propuestas"][0]
+    assert v["tipo"] == "ventas" and v["datos"]["items"] == [{"plato_id": "pollo-asado", "unidades": 30}]
+    assert v["datos"]["fecha"] == app._hoy() and not v["datos"]["lluvia"]
+
+    bedrock.respuestas = [[{"text": "Mira el plan con lluvia."}, _herr("ver_escenario", {"lluvia": True})]]
+    estado, r, _ = llamar("POST", "/chat", cuerpo={"message": "¿y si llueve?", "scenario": {"fecha": "2026-12-17"}})
+    e = r["propuestas"][0]
+    assert e["tipo"] == "escenario" and e["datos"]["lluvia"] is True and e["datos"]["fecha"] == "2026-12-17"
+
+
+def test_chat_descarta_propuestas_invalidas():
+    from preb.propuestas import validar
+    inv = [dict(i) for i in INV]
+    pls = [dict(p) for p in DEMO["platos"]]
+    esc = {"fecha": "2026-12-17", "lluvia": False, "festivo": False, "quincena": False}
+    malas = [
+        {"name": "ajustar_inventario", "input": {"ingrediente_id": "mojarra", "operacion": "sumar", "cantidad": 2, "unidad": "kg"}},  # se cuenta por unidad
+        {"name": "ajustar_inventario", "input": {"ingrediente_id": "pollo", "operacion": "restar", "cantidad": 50, "unidad": "kg"}},  # queda negativo
+        {"name": "ajustar_inventario", "input": {"ingrediente_id": "caviar", "operacion": "sumar", "cantidad": 1, "unidad": "kg"}},
+        {"name": "ajustar_inventario", "input": {"ingrediente_id": "pollo", "operacion": "sumar", "cantidad": True, "unidad": "kg"}},
+        {"name": "registrar_ventas", "input": {"fecha": "2099-01-01", "items": [{"plato_id": "pollo-asado", "unidades": 3}]}},
+        {"name": "registrar_ventas", "input": {"items": [{"plato_id": "pollo-asado", "unidades": -3}]}},
+        {"name": "ver_escenario", "input": {}},  # igual al actual
+        {"name": "borrar_todo", "input": {}},
+    ]
+    assert validar(malas, pls, inv, esc, "2026-12-14") == []
+    # Una pregunta no cambia datos; con ventas no se cuela un escenario.
+    sumar = {"name": "ajustar_inventario", "input": {"ingrediente_id": "pollo", "operacion": "sumar", "cantidad": 1, "unidad": "kg"}}
+    lluvia = {"name": "ver_escenario", "input": {"lluvia": True}}
+    venta = {"name": "registrar_ventas", "input": {"items": [{"plato_id": "pollo-asado", "unidades": 3}]}}
+    assert validar([sumar], pls, inv, esc, "2026-12-14", "¿Qué tengo que comprar?") == []
+    assert [p["tipo"] for p in validar([sumar, lluvia], pls, inv, esc, "2026-12-14", "¿y si llueve?")] == ["escenario"]
+    restar = {"name": "ajustar_inventario", "input": {"ingrediente_id": "pollo", "operacion": "restar", "cantidad": 1, "unidad": "kg"}}
+    r = validar([venta, lluvia, restar], pls, inv, esc, "2026-12-14", "vendí 3 pollos, llovió")
+    assert [p["tipo"] for p in r] == ["ventas"] and r[0]["datos"]["lluvia"] is True
+    fijar = validar([{"name": "ajustar_inventario", "input": {"ingrediente_id": "mojarra", "operacion": "fijar", "cantidad": n, "unidad": "und"}}
+                     for n in (10, 10, 11, 12, 13, 14)], pls, inv, esc, "2026-12-14")
+    assert [p["datos"]["stock"] for p in fijar] == [10, 11, 12]  # sin repetidas y máximo 3 propuestas
+
+
+def test_chat_no_deja_numeros_inventados():
+    # Primer intento inventa 937; el reintento usa números del contexto.
+    bedrock.respuestas = ["Compra 937 kg de pollo.", "Compra lo de la lista de compras."]
+    estado, r, _ = llamar("POST", "/chat", cuerpo={"message": "¿qué compro?"})
+    assert estado == 200 and r["answer"] == "Compra lo de la lista de compras."
+    # Si insiste, se quita la frase con el número inventado.
+    bedrock.respuestas = ["Mañana vendes bien. Vas a ganar $987.654 extra.", "Mañana vendes bien. Vas a ganar $987.654 extra."]
+    estado, r, _ = llamar("POST", "/chat", cuerpo={"message": "¿cuánto gano?"})
+    assert estado == 200 and r["answer"] == "Mañana vendes bien."
+    # Los números del contexto sí pasan, también en kg: el inventario tiene 9000 g de pollo.
+    bedrock.respuestas = ["Tienes 9 kg de pollo."]
+    assert llamar("POST", "/chat", cuerpo={"message": "¿cuánto pollo hay?"})[1]["answer"] == "Tienes 9 kg de pollo."
 
 
 def test_entradas_raras_no_revientan():

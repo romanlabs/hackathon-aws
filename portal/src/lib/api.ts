@@ -5,7 +5,7 @@ import {
   APRENDIZAJE_MAX_DIAS, ajusteAprendido, cantidad, calcularPlan, efectosPromedio, escenarioPorDefecto, fechaLarga,
   hoyColombia, pesos, porciones, pronosticar, razonVenta, slug,
 } from './plan'
-import type { Aprendido, Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Venta } from './types'
+import type { Aprendido, Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Propuesta, Venta } from './types'
 
 const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
 const CLAVE = import.meta.env.VITE_API_KEY as string | undefined
@@ -172,22 +172,30 @@ export function olvidarPlanes(): void {
   planesRedactados.clear()
 }
 
+export interface RespuestaChat {
+  texto: string
+  propuestas: Propuesta[]
+}
+
+// El copiloto responde y puede PROPONER cambios (inventario, ventas, escenario). Nada se guarda hasta que el dueño confirma.
 export async function preguntar(historial: MensajeChat[], esc: Escenario, plan: Plan,
-  platos: Plato[], inv: Ingrediente[]): Promise<string> {
+  platos: Plato[], inv: Ingrediente[]): Promise<RespuestaChat> {
+  const ultima = historial[historial.length - 1].texto
   if (MODO === 'api') {
     try {
-      const r = await llamar<{ answer: string }>('/chat', {
+      const r = await llamar<{ answer: string; propuestas?: Propuesta[] }>('/chat', {
         method: 'POST',
-        body: JSON.stringify({ message: historial[historial.length - 1].texto, history: historial.slice(-7), scenario: esc }),
+        body: JSON.stringify({ message: ultima, history: historial.slice(-7).map(({ rol, texto }) => ({ rol, texto })), scenario: esc }),
       })
-      if (typeof r.answer === 'string' && r.answer.trim()) return r.answer
+      if (typeof r.answer === 'string' && r.answer.trim()) {
+        return { texto: r.answer, propuestas: Array.isArray(r.propuestas) ? r.propuestas : [] }
+      }
     } catch (e) {
       // Si Bedrock no responde, se contesta con los números del plan que ya tenemos.
-      return `${respuestaDemo(historial[historial.length - 1].texto, plan, platos, inv)}\n\n(El asistente de IA no respondió; esta respuesta sale directo del plan. ${(e as Error).message})`
+      return { texto: `${respuestaDemo(ultima, plan, platos, inv)}\n\n(El asistente de IA no respondió; esta respuesta sale directo del plan. ${(e as Error).message})`, propuestas: [] }
     }
-    return respuestaDemo(historial[historial.length - 1].texto, plan, platos, inv)
   }
-  return respuestaDemo(historial[historial.length - 1].texto, plan, platos, inv)
+  return { texto: respuestaDemo(ultima, plan, platos, inv), propuestas: [] }
 }
 
 // ---- Respuestas del chat en modo demo (sin Bedrock): usan solo los números del plan ----

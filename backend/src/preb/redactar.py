@@ -30,10 +30,35 @@ SISTEMA_ACCIONES = (
 
 SISTEMA_CHAT = (
     "Eres PreB, el copiloto de demanda de un restaurante pequeño en Colombia. Respondes en español "
-    "sencillo, en máximo 4 frases, hablándole de tú al dueño. Usa SOLO los números del plan y del inventario que vienen en el "
-    "contexto; si te preguntan algo que no está ahí, dilo. No inventes cantidades ni precios. "
-    "Si sugieres una promoción, explica qué ingrediente aprovecha."
+    "sencillo, en máximo 4 frases, hablándole de tú al dueño. Usa SOLO los números del contexto "
+    "(plan, inventario, recetas, precios y lo aprendido de sus ventas); si te preguntan algo que no está ahí, dilo. "
+    "No inventes cantidades ni precios y no hagas cuentas nuevas. Si sugieres una promoción, explica qué ingrediente aprovecha. "
+    "Herramientas: úsalas SOLO cuando el dueño cuente algo que YA pasó: ajustar_inventario si llegó mercancía, "
+    "se dañó o gastó algo, o contó lo que hay; registrar_ventas si dice lo que vendió. Si solo pregunta "
+    "(¿qué compro?, ¿cuánto preparo?, ¿cuánto gano?), responde con texto y NO uses herramientas. "
+    "Usa ver_escenario solo si pregunta '¿y si…?' o pide ver otro día. Una herramienta por cada cosa que contó, sin extras. "
+    "Cuando uses una herramienta, escribe también una frase corta, por ejemplo 'Anoto la llegada del pollo; confírmalo abajo.' "
+    "Nunca digas que ya lo guardaste: el dueño lo confirma en una tarjeta. Si el ingrediente o el plato no está en la lista, dilo."
 )
+
+
+def _conversar_con_herramientas(sistema: str, mensajes: list[dict], herramientas: list[dict] | None,
+                                max_tokens: int = 500) -> tuple[str, list[dict]]:
+    """Devuelve (texto, llamadas a herramientas). Las llamadas NO se ejecutan aquí: son propuestas."""
+    args = {"modelId": MODELO, "system": [{"text": sistema}], "messages": mensajes,
+            "inferenceConfig": {"maxTokens": max_tokens, "temperature": 0.3}}
+    if herramientas:
+        args["toolConfig"] = {"tools": herramientas, "toolChoice": {"auto": {}}}
+    r = _bedrock.converse(**args)
+    texto, llamadas = [], []
+    for b in r["output"]["message"]["content"]:
+        if "text" in b:
+            texto.append(b["text"])
+        elif "toolUse" in b:
+            llamadas.append({"name": b["toolUse"].get("name"), "input": b["toolUse"].get("input") or {}})
+    # Nova escribe a veces su razonamiento entre <thinking>…</thinking>: no es para el dueño.
+    limpio = re.sub(r"<thinking>.*?(</thinking>|$)", "", "".join(texto), flags=re.S).strip()
+    return limpio, llamadas
 
 
 def _conversar(sistema: str, mensajes: list[dict], max_tokens: int = 600) -> str:
@@ -103,7 +128,44 @@ def redactar_acciones(plan: dict) -> dict:
     return plan  # queda el texto de plantilla
 
 
-def responder_chat(pregunta: str, historial: list[dict], contexto: dict) -> str:
+def _permitidos(*fuentes) -> set[str]:
+    """Números que el chat puede escribir: los del contexto y la conversación, también en kg/L y pocos enteros."""
+    from preb.plan import cantidad
+
+    nums: set[str] = {str(i) for i in range(11)}  # "2 días", "1 vez": conteos pequeños sin riesgo
+    def recorrer(v):
+        if isinstance(v, bool):
+            return
+        if isinstance(v, (int, float)):
+            nums.update(_numeros(repr(v)))
+            if v >= 100:  # 6000 g también se dice "6 kg"
+                nums.update(_numeros(cantidad(v, "g")))
+                nums.update(_numeros(str(round(v / 1000, 1))))
+        elif isinstance(v, str):
+            nums.update(_numeros(v))
+        elif isinstance(v, dict):
+            for x in v.values():
+                recorrer(x)
+        elif isinstance(v, (list, tuple)):
+            for x in v:
+                recorrer(x)
+    for f in fuentes:
+        recorrer(f)
+    return nums
+
+
+def _inventados(texto: str, permitidos: set[str]) -> set[str]:
+    return {n for n in _numeros(texto) if n not in permitidos and n.rstrip("0").rstrip(".") not in permitidos}
+
+
+def _quitar_frases_con(texto: str, malos: set[str]) -> str:
+    frases = re.split(r"(?<=[.!?])\s+", texto)
+    return " ".join(f for f in frases if not (_numeros(f) & malos)).strip()
+
+
+def responder_chat(pregunta: str, historial: list[dict], contexto: dict,
+                   herramientas: list[dict] | None = None) -> tuple[str, list[dict]]:
+    """Responde con los números del contexto y devuelve también las acciones que propone (sin ejecutarlas)."""
     previos = [m for m in historial[-7:] if isinstance(m, dict) and isinstance(m.get("texto"), str)
                and m["texto"].strip() and m.get("rol") in ("usuario", "copiloto")]
     # El portal manda la pregunta actual como último mensaje del historial: no se repite.
@@ -121,4 +183,22 @@ def responder_chat(pregunta: str, historial: list[dict], contexto: dict) -> str:
         mensajes = mensajes[:-1]
     texto = f"Contexto (JSON):\n{json.dumps(contexto, ensure_ascii=False)}\n\nPregunta: {pregunta[:1000]}"
     mensajes.append({"role": "user", "content": [{"text": texto}]})
-    return _conversar(SISTEMA_CHAT, mensajes, max_tokens=400).strip()
+
+    permitidos = _permitidos(contexto, pregunta, [m["texto"] for m in previos])
+    respuesta, llamadas = _conversar_con_herramientas(SISTEMA_CHAT, mensajes, herramientas)
+    malos = _inventados(respuesta, permitidos)
+    if malos:  # inventó un número: un reintento pidiéndole que use solo los del contexto
+        aviso = {"role": "user", "content": [{"text": (
+            f"Usaste números que no están en el contexto ({', '.join(sorted(malos))}). "
+            "Responde otra vez usando solo números que aparecen en el contexto.")}]}
+        try:
+            otra, otras_llamadas = _conversar_con_herramientas(
+                SISTEMA_CHAT, mensajes + [{"role": "assistant", "content": [{"text": respuesta or "…"}]}, aviso], herramientas)
+            respuesta, llamadas = otra, (otras_llamadas or llamadas)
+        except Exception:  # noqa: BLE001 - si el reintento falla, se limpia la primera respuesta
+            pass
+        malos = _inventados(respuesta, permitidos)
+        if malos:
+            print(f"Chat: se quitaron frases con números inventados {sorted(malos)}")
+            respuesta = _quitar_frases_con(respuesta, malos)
+    return respuesta, llamadas

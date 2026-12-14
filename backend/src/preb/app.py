@@ -9,8 +9,10 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 
 from preb import datos
-from preb.plan import (APRENDIZAJE_MAX_DIAS, _round, ajuste_aprendido, calcular_plan, es_nuevo,
-                       escenario_por_defecto, pronosticar, razon_venta)
+from preb.plan import (APRENDIZAJE_MAX_DIAS, _round, ajuste_aprendido, calcular_plan, cantidad, es_nuevo,
+                       escenario_por_defecto, fecha_larga, pesos, pronosticar, razon_venta)
+from preb.propuestas import herramientas
+from preb.propuestas import validar as validar_propuestas
 
 COLOMBIA = timezone(timedelta(hours=-5))
 ORIGEN = os.environ.get("CORS_ORIGEN", "*")
@@ -181,6 +183,44 @@ def _aprender(rest: str, fecha: str, llovio: bool, items: list[dict], platos: di
     return salida
 
 
+def _contexto_chat(esc: dict, plan: dict, platos: list[dict], inv: list[dict]) -> dict:
+    """Lo que el chat puede saber: plan del día, inventario, recetas con costo y margen, y lo aprendido."""
+    ings = {i["id"]: i for i in inv}
+    nombres = {p["id"]: p["nombre"] for p in platos}
+
+    def costo(p: dict) -> float:
+        total = 0.0
+        for l in p["receta"]:
+            i = ings.get(l["ingrediente_id"])
+            if i:
+                total += l["cantidad"] * i["costo"] if i["unidad"] == "und" else l["cantidad"] / 1000 * i["costo"]
+        return total
+
+    recetas = []
+    for p in platos:
+        c = _round(costo(p))
+        r = {"id": p["id"], "plato": p["nombre"], "categoria": p.get("categoria"), "precio": pesos(p["precio"]),
+             "costo_ingredientes_por_porcion": pesos(c), "ganancia_por_porcion": pesos(p["precio"] - c),
+             "ingredientes_por_porcion": [
+                 f"{ings[l['ingrediente_id']]['nombre']}: {cantidad(l['cantidad'], ings[l['ingrediente_id']]['unidad'])}"
+                 for l in p["receta"] if l["ingrediente_id"] in ings]}
+        a = ajuste_aprendido(p)
+        if p.get("aprendizaje"):
+            r["aprendido_de_sus_ventas"] = f"{len(p['aprendizaje'])} días registrados: vende {_round((a - 1) * 100):+d}% frente al modelo"
+        recetas.append(r)
+    return {
+        "hoy": _hoy(), "fecha_del_plan": esc["fecha"], "dia_del_plan": fecha_larga(esc["fecha"]), "escenario": esc,
+        "totales": plan["totales"],
+        "pronostico": [{"plato": nombres.get(p["plato_id"]), "porciones": p["unidades"], "dia_normal": p["normal"],
+                        "rango": [p["minimo"], p["maximo"]], "motivos": p["motivos"]} for p in plan["pronostico"]],
+        "acciones": [{k: a[k] for k in ("que", "cuanto", "por_que")} for a in plan["acciones"]],
+        "compras": plan["compras"], "sobrantes": plan["sobrantes"],
+        "inventario": [{"id": i["id"], "nombre": i["nombre"], "hay": cantidad(i["stock"], i["unidad"]),
+                        "stock": i["stock"], "unidad": i["unidad"], "vence_en_dias": i["vence_en_dias"]} for i in inv],
+        "recetas": recetas,
+    }
+
+
 def _cuerpo(evento: dict) -> dict:
     try:
         c = json.loads(evento.get("body") or "{}")
@@ -301,24 +341,22 @@ def manejar(evento: dict, _contexto=None) -> dict:
                                                                for k in ("lluvia", "festivo", "quincena") if k in esc_in}})
             plan = _plan(rest, esc, redactar=False)
             inv = datos.inventario(rest)
-            nombres = {p["id"]: p["nombre"] for p in datos.platos(rest)}
-            contexto = {
-                "fecha": esc["fecha"], "escenario": esc, "totales": plan["totales"],
-                "pronostico": [{"plato": nombres.get(p["plato_id"]), "porciones": p["unidades"],
-                                "rango": [p["minimo"], p["maximo"]], "motivos": p["motivos"]} for p in plan["pronostico"]],
-                "acciones": [{k: a[k] for k in ("que", "cuanto", "por_que")} for a in plan["acciones"]],
-                "compras": plan["compras"], "sobrantes": plan["sobrantes"],
-                "inventario": [{k: i[k] for k in ("id", "nombre", "unidad", "stock", "vence_en_dias")} for i in inv],
-            }
+            platos = datos.platos(rest)
+            contexto = _contexto_chat(esc, plan, platos, inv)
             historial = c.get("history") if isinstance(c.get("history"), list) else []
             try:
-                respuesta_chat = responder_chat(pregunta, historial, contexto)
+                texto, llamadas = responder_chat(pregunta, historial, contexto, herramientas(platos, inv))
             except Exception as e:  # noqa: BLE001 - Bedrock caído, sin permiso o con límite de uso
                 print(f"ERROR Bedrock chat: {e!r}")
                 raise ErrorCliente(503, "El asistente no está disponible ahora. Intenta de nuevo en un momento.") from None
-            if not respuesta_chat:
+            propuestas = validar_propuestas(llamadas, platos, inv, esc, _hoy(), pregunta)
+            if not texto and propuestas:
+                texto = "Te dejo los cambios abajo para que los confirmes." if len(propuestas) > 1 else (
+                    "Te dejo el cambio abajo para que lo confirmes." if propuestas[0]["tipo"] != "escenario"
+                    else "Mira cómo cambia el plan:")
+            if not texto:
                 raise ErrorCliente(503, "El asistente no pudo responder. Intenta con otra pregunta.")
-            return respuesta(200, {"answer": respuesta_chat})
+            return respuesta(200, {"answer": texto, "propuestas": propuestas})
 
         return respuesta(404, {"error": f"No existe {metodo} {recurso}"})
     except ErrorCliente as e:
