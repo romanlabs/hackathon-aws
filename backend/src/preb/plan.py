@@ -18,26 +18,61 @@ RANGO = 0.15
 DIAS_PARA_MODELO = 14  # un plato nuevo usa su venta estimada hasta tener 14 días de ventas
 MOTIVO_NUEVO = "plato nuevo: venta estimada"
 # Aprendizaje con el uso: cada venta registrada se compara con lo que PreB pronosticó para ese día.
-# El ajuste es el promedio de (vendido / pronosticado), "encogido" hacia 1 con PRIOR días ficticios
-# para que un solo día raro no mueva mucho el pronóstico.
+# - Lo reciente pesa más: cada día de antigüedad multiplica el peso por DECAIMIENTO (mitad a las ~3 semanas).
+# - General del plato: promedio ponderado de vendido/pronosticado, "encogido" hacia 1 con PRIOR días neutros,
+#   para que un solo día raro no mueva mucho el pronóstico.
+# - Por día de la semana: los mismos datos, solo de ese día (los sábados con los sábados), encogidos hacia
+#   el ajuste general con PRIOR_DIA días. Con pocos sábados manda el general; con varios, el de los sábados.
 APRENDIZAJE_PRIOR = 3
-APRENDIZAJE_MAX_DIAS = 28
+APRENDIZAJE_PRIOR_DIA = 2
+APRENDIZAJE_MAX_DIAS = 56  # 8 semanas: hasta 8 datos por cada día de la semana
+DECAIMIENTO = 0.97
 AJUSTE_MIN, AJUSTE_MAX = 0.5, 2.0
 RAZON_MIN, RAZON_MAX = 0.25, 4.0
 MOTIVO_APRENDIDO = "según tus ventas"
 
 
-def ajuste_aprendido(plato: dict) -> float:
-    """Factor que corrige el pronóstico del plato según sus ventas reales (1 = sin corrección)."""
+def _dias_entre(a: str, b: str) -> int:
+    return (date.fromisoformat(b) - date.fromisoformat(a)).days
+
+
+def _peso(edad: int) -> float:
+    # Multiplicación repetida (no **): el portal hace exactamente las mismas operaciones y da el mismo número.
+    w = 1.0
+    for _ in range(max(0, edad)):
+        w *= DECAIMIENTO
+    return w
+
+
+def _acotar(x: float) -> float:
+    return _round(min(AJUSTE_MAX, max(AJUSTE_MIN, x)) * 100) / 100
+
+
+def ajuste_aprendido(plato: dict, fecha: str | None = None) -> float:
+    """Factor que corrige el pronóstico del plato según sus ventas reales (1 = sin corrección).
+
+    Sin fecha: el ajuste general. Con fecha: el del día de la semana de esa fecha.
+    """
     a = plato.get("aprendizaje") or {}
-    razones = [float(a[f]) for f in sorted(a)][-APRENDIZAJE_MAX_DIAS:]
-    if not razones:
+    fechas = sorted(a)[-APRENDIZAJE_MAX_DIAS:]
+    if not fechas:
         return 1.0
-    total = 0.0
-    for r in razones:  # suma en orden de fecha: el portal suma igual y el redondeo coincide
-        total += r
-    crudo = (total + APRENDIZAJE_PRIOR) / (len(razones) + APRENDIZAJE_PRIOR)
-    return _round(min(AJUSTE_MAX, max(AJUSTE_MIN, crudo)) * 100) / 100
+    ultima = fechas[-1]
+    suma = pesos = 0.0
+    suma_d = pesos_d = 0.0
+    dia = _dow(fecha) if fecha else None
+    for f in fechas:  # en orden de fecha: el portal suma igual y el redondeo coincide
+        w = _peso(_dias_entre(f, ultima))
+        r = float(a[f])
+        suma += w * r
+        pesos += w
+        if dia is not None and _dow(f) == dia:
+            suma_d += w * r
+            pesos_d += w
+    general = (suma + APRENDIZAJE_PRIOR) / (pesos + APRENDIZAJE_PRIOR)
+    if dia is None:
+        return _acotar(general)
+    return _acotar((suma_d + APRENDIZAJE_PRIOR_DIA * general) / (pesos_d + APRENDIZAJE_PRIOR_DIA))
 
 
 def razon_venta(vendidas: float, pronosticadas: float) -> float | None:
@@ -108,7 +143,7 @@ def pronosticar(platos: list[dict], esc: dict, base_modelo: dict[str, float] | N
                 normal *= p["efectos"]["fin_de_semana"]
                 if p["efectos"]["fin_de_semana"] != 1:
                     motivos.append(f"fin de semana {_pct(p['efectos']['fin_de_semana'])}")
-        ajuste = ajuste_aprendido(p) if aprender else 1.0
+        ajuste = ajuste_aprendido(p, esc["fecha"]) if aprender else 1.0
         if ajuste != 1:
             normal *= ajuste
             motivos.append(f"{MOTIVO_APRENDIDO} {_pct(ajuste)}")

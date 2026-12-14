@@ -6,11 +6,11 @@ import math
 import os
 import re
 import unicodedata
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from preb import datos
 from preb.plan import (APRENDIZAJE_MAX_DIAS, _round, ajuste_aprendido, calcular_plan, cantidad, es_nuevo,
-                       escenario_por_defecto, fecha_larga, pesos, pronosticar, razon_venta)
+                       DIAS, _dow, escenario_por_defecto, fecha_larga, pesos, pronosticar, razon_venta)
 from preb.propuestas import herramientas
 from preb.propuestas import validar as validar_propuestas
 
@@ -101,6 +101,25 @@ def efectos_promedio(platos: list[dict], categoria: str) -> dict:
     return {k: _round(sum(p["efectos"][k] for p in grupo) / len(grupo) * 100) / 100 for k in EFECTOS}
 
 
+def _ingrediente_nuevo(n: dict, inv_ids: set) -> dict:
+    """Valida un ingrediente nuevo. costo es por kg, litro o unidad; stock y compra_minima en g, ml o und."""
+    nom = _texto(n.get("nombre"), "nombre del ingrediente nuevo")
+    ing_id = _slug(nom)
+    if not ing_id:
+        raise ErrorCliente(400, "El ingrediente nuevo necesita letras o números en el nombre")
+    if ing_id in inv_ids:
+        raise ErrorCliente(409, f"El ingrediente {ing_id} ya existe: elígelo de la lista")
+    if n.get("unidad") not in UNIDADES:
+        raise ErrorCliente(400, "unidad del ingrediente nuevo debe ser g, ml o und")
+    return {
+        "id": ing_id, "nombre": nom, "unidad": n["unidad"],
+        "costo": _cifra(n.get("costo"), "costo del ingrediente", 10_000_000),
+        "compra_minima": _cifra(n.get("compra_minima", 1), "compra_minima", 1_000_000, positivo=True),
+        "stock": _cifra(n.get("stock", 0), "stock del ingrediente", 10_000_000),
+        "vence_en_dias": int(_cifra(n.get("vence_en_dias", 99), "vence_en_dias", 3650)),
+    }
+
+
 def _nuevo_plato(c: dict, platos: list[dict], inventario: list[dict]) -> tuple[dict, list[dict]]:
     """Valida el cuerpo de POST /dishes. Devuelve (plato, ingredientes nuevos)."""
     nombre = _texto(c.get("nombre"), "nombre")
@@ -125,23 +144,9 @@ def _nuevo_plato(c: dict, platos: list[dict], inventario: list[dict]) -> tuple[d
             raise ErrorCliente(400, "Cada línea de receta es {ingrediente_id, cantidad} o {nuevo: {...}, cantidad}")
         cant = _cifra(linea.get("cantidad"), "cantidad por porción", 100_000, positivo=True)
         if isinstance(linea.get("nuevo"), dict):
-            n = linea["nuevo"]
-            nom = _texto(n.get("nombre"), "nombre del ingrediente nuevo")
-            ing_id = _slug(nom)
-            if not ing_id:
-                raise ErrorCliente(400, "El ingrediente nuevo necesita letras o números en el nombre")
-            if ing_id in inv_ids:
-                raise ErrorCliente(409, f"El ingrediente {ing_id} ya existe: elígelo de la lista")
-            if n.get("unidad") not in UNIDADES:
-                raise ErrorCliente(400, "unidad del ingrediente nuevo debe ser g, ml o und")
-            vence = n.get("vence_en_dias", 99)
-            nuevos.append({
-                "id": ing_id, "nombre": nom, "unidad": n["unidad"],
-                "costo": _cifra(n.get("costo"), "costo del ingrediente", 10_000_000),
-                "compra_minima": _cifra(n.get("compra_minima", 1), "compra_minima", 1_000_000, positivo=True),
-                "stock": _cifra(n.get("stock", 0), "stock del ingrediente", 10_000_000),
-                "vence_en_dias": int(_cifra(vence, "vence_en_dias", 3650)),
-            })
+            ing = _ingrediente_nuevo(linea["nuevo"], inv_ids)
+            ing_id = ing["id"]
+            nuevos.append(ing)
             inv_ids.add(ing_id)
         elif isinstance(linea.get("ingrediente_id"), str) and linea["ingrediente_id"] in inv_ids:
             ing_id = linea["ingrediente_id"]
@@ -183,6 +188,75 @@ def _aprender(rest: str, fecha: str, llovio: bool, items: list[dict], platos: di
     return salida
 
 
+def _estadisticas(rest: str, dias: int) -> dict:
+    """Ventas de los últimos días: lo que llega por POST /sales (del portal o de un sistema de caja).
+
+    Cada día trae lo vendido, los ingresos y lo que pronosticaba el modelo (sin el ajuste aprendido,
+    para medir honestamente al modelo). La precisión excluye los días raros.
+    """
+    hasta = date.fromisoformat(_hoy())
+    desde = hasta - timedelta(days=dias - 1)
+    ventas = datos.ventas_entre(rest, desde.isoformat(), hasta.isoformat())
+    platos = {p["id"]: p for p in datos.platos(rest)}
+    por_dia: dict[str, dict] = {}
+    por_plato: dict[str, dict] = {}
+    for v in ventas:
+        p = platos.get(v["plato_id"])
+        if not p:
+            continue
+        u = int(v["unidades"])
+        d = por_dia.setdefault(v["fecha"], {"porciones": 0, "ingresos": 0.0, "vendidos": {}, "dia_raro": None,
+                                            "simulado": False, "lluvia": False})
+        d["lluvia"] = d["lluvia"] or v.get("lluvia") is True
+        d["porciones"] += u
+        d["ingresos"] += u * p["precio"]
+        d["vendidos"][v["plato_id"]] = u
+        d["dia_raro"] = d["dia_raro"] or v.get("dia_raro")
+        d["simulado"] = d["simulado"] or bool(v.get("simulado"))
+        pp = por_plato.setdefault(v["plato_id"], {"plato_id": v["plato_id"], "nombre": p["nombre"], "porciones": 0, "ingresos": 0.0})
+        pp["porciones"] += u
+        pp["ingresos"] += u * p["precio"]
+
+    salida_dias, error_abs, base = [], 0.0, 0.0
+    semana = [[0, 0] for _ in range(7)]  # [porciones, días] por día de la semana (0 = domingo)
+    for f in sorted(por_dia):
+        d = por_dia[f]
+        lista = [platos[pid] for pid in d["vendidos"]]
+        esc_f = {**escenario_por_defecto(f), "lluvia": d["lluvia"]}
+        pron = pronosticar(lista, esc_f, datos.predicciones(rest, f), aprender=False)
+        esperado = sum(x["unidades"] for x in pron)
+        if not d["dia_raro"]:
+            error_abs += sum(abs(d["vendidos"][x["plato_id"]] - x["unidades"]) for x in pron)
+            base += esperado
+            semana[_dow(f)][0] += d["porciones"]
+            semana[_dow(f)][1] += 1
+        salida_dias.append({"fecha": f, "porciones": d["porciones"], "ingresos": _round(d["ingresos"]),
+                            "pronostico": esperado, "lluvia": d["lluvia"], "dia_raro": d["dia_raro"]})
+    total_p = sum(d["porciones"] for d in salida_dias)
+    total_i = sum(d["ingresos"] for d in salida_dias)
+    orden = [1, 2, 3, 4, 5, 6, 0]  # de lunes a domingo
+    return {
+        "desde": desde.isoformat(), "hasta": hasta.isoformat(),
+        "simulado": any(d["simulado"] for d in por_dia.values()),
+        "totales": {"porciones": total_p, "ingresos": total_i, "dias_con_ventas": len(salida_dias),
+                    "promedio_diario": _round(total_p / len(salida_dias)) if salida_dias else 0},
+        "precision": ({"acierto_pct": max(0, _round((1 - error_abs / base) * 100)), "dias": sum(1 for d in salida_dias if not d["dia_raro"])}
+                      if base else None),
+        "dias": salida_dias,
+        "platos": sorted(({**p, "ingresos": _round(p["ingresos"])} for p in por_plato.values()),
+                         key=lambda p: (-p["porciones"], p["plato_id"])),
+        "semana": [{"dia": DIAS[i], "promedio": _round(semana[i][0] / semana[i][1]) if semana[i][1] else None} for i in orden],
+    }
+
+
+def _olvidar_dia(rest: str, fecha: str, items: list[dict], platos: dict[str, dict]) -> None:
+    """Si ese día ya había enseñado algo (se registró antes como normal), se quita del aprendizaje."""
+    for pid in {i["plato_id"] for i in items}:
+        apr = platos[pid].get("aprendizaje") or {}
+        if fecha in apr:
+            datos.guardar_aprendizaje(rest, pid, {f: r for f, r in apr.items() if f != fecha})
+
+
 def _contexto_chat(esc: dict, plan: dict, platos: list[dict], inv: list[dict]) -> dict:
     """Lo que el chat puede saber: plan del día, inventario, recetas con costo y margen, y lo aprendido."""
     ings = {i["id"]: i for i in inv}
@@ -204,9 +278,11 @@ def _contexto_chat(esc: dict, plan: dict, platos: list[dict], inv: list[dict]) -
              "ingredientes_por_porcion": [
                  f"{ings[l['ingrediente_id']]['nombre']}: {cantidad(l['cantidad'], ings[l['ingrediente_id']]['unidad'])}"
                  for l in p["receta"] if l["ingrediente_id"] in ings]}
-        a = ajuste_aprendido(p)
         if p.get("aprendizaje"):
-            r["aprendido_de_sus_ventas"] = f"{len(p['aprendizaje'])} días registrados: vende {_round((a - 1) * 100):+d}% frente al modelo"
+            a, ad = ajuste_aprendido(p), ajuste_aprendido(p, esc["fecha"])
+            r["aprendido_de_sus_ventas"] = (
+                f"{len(p['aprendizaje'])} días registrados: en general vende {_round((a - 1) * 100):+d}% frente al modelo; "
+                f"los {DIAS[_dow(esc['fecha'])]} {_round((ad - 1) * 100):+d}%")
         recetas.append(r)
     return {
         "hoy": _hoy(), "fecha_del_plan": esc["fecha"], "dia_del_plan": fecha_larga(esc["fecha"]), "escenario": esc,
@@ -271,6 +347,12 @@ def manejar(evento: dict, _contexto=None) -> dict:
         if recurso == "/recommendations" and metodo == "GET":
             return respuesta(200, _plan(rest, _escenario(q), _bool(q.get("redactar"), True)))
 
+        if recurso == "/stats" and metodo == "GET":
+            dias = q.get("days", "30")
+            if not str(dias).isdigit() or not 7 <= int(dias) <= 90:
+                raise ErrorCliente(400, "days debe ser un número entre 7 y 90")
+            return respuesta(200, _estadisticas(rest, int(dias)))
+
         if recurso == "/dishes" and metodo == "GET":
             return respuesta(200, {"dishes": datos.platos(rest)})
 
@@ -295,11 +377,22 @@ def manejar(evento: dict, _contexto=None) -> dict:
                 if not (isinstance(it, dict) and isinstance(it.get("id"), str) and it["id"]
                         and _numero(it.get("stock")) and _numero(it.get("vence_en_dias"))):
                     raise ErrorCliente(400, "Cada item necesita id, stock >= 0 y vence_en_dias >= 0")
+                if "costo" in it:
+                    it["costo"] = _cifra(it["costo"], "costo del ingrediente", 10_000_000)
             try:
                 datos.actualizar_inventario(rest, items)
             except datos._db.meta.client.exceptions.ConditionalCheckFailedException:
                 raise ErrorCliente(404, "Algún ingrediente no existe en el inventario") from None
             return respuesta(200, {"actualizados": len(items)})
+
+        if recurso == "/inventory" and metodo == "POST":
+            inv = datos.inventario(rest)
+            ing = _ingrediente_nuevo(_cuerpo(evento), {i["id"] for i in inv})
+            try:
+                datos.crear_ingrediente(rest, ing)
+            except datos.YaExiste:
+                raise ErrorCliente(409, f"El ingrediente {ing['id']} ya existe") from None
+            return respuesta(201, {"ingredient": ing})
 
         if recurso == "/sales" and metodo == "POST":
             c = _cuerpo(evento)
@@ -321,11 +414,19 @@ def manejar(evento: dict, _contexto=None) -> dict:
             llovio = c.get("lluvia")
             if llovio is not None and not isinstance(llovio, bool):
                 raise ErrorCliente(400, "lluvia debe ser true o false")
-            guardadas = datos.guardar_ventas(rest, esc["fecha"], items)
+            raro = c.get("dia_raro")
+            if raro is not None and not (isinstance(raro, bool) or (isinstance(raro, str) and len(raro.strip()) <= 80)):
+                raise ErrorCliente(400, "dia_raro debe ser true, false o un motivo corto")
+            raro = (raro.strip() or "día raro") if isinstance(raro, str) else ("día raro" if raro else None)
+            guardadas = datos.guardar_ventas(rest, esc["fecha"], items, raro, bool(llovio))
             # Platos nuevos: cuentan días con ventas hasta llegar a 14 (ver plan.DIAS_PARA_MODELO).
             for pid in {i["plato_id"] for i in items}:
                 if es_nuevo(platos[pid]):
                     datos.registrar_dia_venta(rest, pid, esc["fecha"])
+            if raro:
+                # Un paro, un partido o un día que cerró temprano no enseña: se guarda la venta, no el aprendizaje.
+                _olvidar_dia(rest, esc["fecha"], items, platos)
+                return respuesta(201, {"guardadas": guardadas, "aprendizaje": [], "dia_raro": raro})
             aprendido = _aprender(rest, esc["fecha"], bool(llovio), items, platos)
             return respuesta(201, {"guardadas": guardadas, "aprendizaje": aprendido})
 

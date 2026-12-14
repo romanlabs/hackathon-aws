@@ -2,11 +2,15 @@ import { useEffect, useState } from 'react'
 import { MODO, ventasGuardadasDemo } from '../lib/api'
 import { fechaLarga, hoyColombia, pesos } from '../lib/plan'
 import type { Aprendido, Plato, Venta } from '../lib/types'
+import Calendario from '../components/Calendario'
+import Selector from '../components/Selector'
 
 interface Props {
   platos: Plato[]
-  guardar: (fecha: string, items: Venta[], lluvia: boolean) => Promise<{ aprendizaje: Aprendido[] }>
+  guardar: (fecha: string, items: Venta[], lluvia: boolean, diaRaro: string | null) => Promise<{ aprendizaje: Aprendido[]; dia_raro?: string }>
 }
+
+const MOTIVOS_RARO = ['Paro o protesta', 'Partido o evento', 'Cerré temprano', 'Corte de luz o agua', 'Otro']
 
 // Unidades vendidas por plato: se escriben como texto para dejar vacío lo que no se vendió o no se sabe.
 type Campos = Record<string, string>
@@ -21,8 +25,9 @@ export default function Ventas({ platos, guardar }: Props) {
   const [guardado, setGuardado] = useState<Campos>(() => inicial(hoy))
   const [estado, setEstado] = useState<'' | 'guardando' | 'guardado' | string>('')
   const [llovio, setLlovio] = useState(false)
+  const [raro, setRaro] = useState<string | null>(null)
   const [aprendido, setAprendido] = useState<Aprendido[]>([])
-  useEffect(() => { const c = inicial(fecha); setCampos(c); setGuardado(c); setEstado(''); setAprendido([]) }, [fecha])
+  useEffect(() => { const c = inicial(fecha); setCampos(c); setGuardado(c); setEstado(''); setAprendido([]); setRaro(null); setLlovio(false) }, [fecha])
 
   const valor = (s: string | undefined) => (s === undefined || s.trim() === '' ? null : Number(s))
   const invalidos = platos.filter((p) => {
@@ -38,7 +43,7 @@ export default function Ventas({ platos, guardar }: Props) {
   const onGuardar = async () => {
     setEstado('guardando')
     try {
-      const r = await guardar(fecha, items, llovio)
+      const r = await guardar(fecha, items, llovio, raro)
       setAprendido(r.aprendizaje)
       setGuardado(campos)
       setEstado('guardado')
@@ -52,21 +57,34 @@ export default function Ventas({ platos, guardar }: Props) {
       <div className="encabezado">
         <div>
           <h1>Ventas del día</h1>
-          <p>Anota cuántas porciones vendiste de cada plato al cerrar. Con estas ventas PreB aprende tu restaurante.</p>
+          <p>Al cerrar, anota cuántas porciones vendiste de cada plato. Con eso PreB aprende cómo se vende en tu restaurante.</p>
         </div>
       </div>
 
       <section className="tarjeta">
         <div className="fila" style={{ justifyContent: 'space-between' }}>
           <h2>{fechaLarga(fecha)}</h2>
-          <button className="interruptor" role="switch" aria-checked={llovio} onClick={() => { setLlovio((v) => !v); setEstado('') }}>
-            ese día llovió<span className="pista" aria-hidden="true" />
-          </button>
-          <label className="fila peq suave" style={{ gap: 8 }}>
-            Fecha
-            <input type="date" className="celda" value={fecha} max={hoy} style={{ width: 'auto', textAlign: 'left' }}
-              onChange={(e) => e.target.value && setFecha(e.target.value)} />
-          </label>
+          <Calendario aria-label="Día de las ventas" value={fecha} max={hoy} onChange={setFecha} />
+        </div>
+
+        <div className="como-fue" role="group" aria-label="Cómo fue el día">
+          <div className="fila" style={{ gap: 8 }}>
+            <button className="interruptor" role="switch" aria-checked={llovio} onClick={() => { setLlovio((v) => !v); setEstado('') }}>
+              Llovió<span className="pista" aria-hidden="true" />
+            </button>
+            <button className="interruptor" role="switch" aria-checked={raro !== null} onClick={() => { setRaro((v) => (v === null ? MOTIVOS_RARO[0] : null)); setEstado('') }}>
+              Pasó algo fuera de lo normal<span className="pista" aria-hidden="true" />
+            </button>
+            {raro !== null && (
+              <Selector aria-label="Qué pasó" value={raro} onChange={(v) => { setRaro(v); setEstado('') }}
+                opciones={MOTIVOS_RARO.map((m) => ({ value: m, label: m }))} />
+            )}
+          </div>
+          <p className="peq suave">
+            {raro !== null
+              ? 'PreB guardará estas ventas, pero no aprenderá de ellas: algo así no se repite cada semana y dañaría el pronóstico.'
+              : 'Si llovió, PreB lo tiene en cuenta al aprender. Marca lo fuera de lo normal (un paro, un partido, un corte de luz) para que no lo tome como costumbre.'}
+          </p>
         </div>
         {platos.length === 0 ? (
           <div className="vacio"><b>Aún no hay platos</b>Crea tus platos en Inventario y recetas para registrar sus ventas.</div>
@@ -103,6 +121,9 @@ export default function Ventas({ platos, guardar }: Props) {
         </div>
       </section>
 
+      {estado === 'guardado' && !cambiado && raro !== null && (
+        <p className="pie-seccion">Ventas guardadas. PreB no aprendió de este día porque pasó algo fuera de lo normal ({raro.toLowerCase()}).</p>
+      )}
       {estado === 'guardado' && aprendido.length > 0 && (
         <>
           <h2 className="cab-seccion">Lo que PreB aprendió</h2>
@@ -125,7 +146,7 @@ export default function Ventas({ platos, guardar }: Props) {
               })}
             </ul>
           </section>
-          <p className="pie-seccion">Cada venta corrige el pronóstico de ese plato. Un solo día raro mueve poco; varios días seguidos mueven más.</p>
+          <p className="pie-seccion">Cada venta corrige el pronóstico de ese plato, más para el mismo día de la semana y más lo reciente. Un solo día mueve poco el pronóstico.</p>
         </>
       )}
     </>

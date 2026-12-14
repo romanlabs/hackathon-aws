@@ -142,6 +142,27 @@ export interface MensajeChat {
 // Cambio que propone el copiloto. El antes y el después los calcula la API; el dueño confirma.
 export type Propuesta = { texto: string; estado?: 'confirmada' | 'descartada' | 'guardando' | string } & (
   | { tipo: 'inventario'; datos: { id: string; antes: number; stock: number } }
-  | { tipo: 'ventas'; datos: { fecha: string; lluvia: boolean; items: Venta[] } }
+  | { tipo: 'ventas'; datos: { fecha: string; lluvia: boolean; dia_raro?: string | null; items: Venta[] } }
   | { tipo: 'escenario'; datos: Escenario }
 )
+
+// GET /stats: lo que llega por POST /sales (del portal o de un sistema de caja), resumido.
+export interface DiaEstadistica {
+  fecha: string
+  porciones: number
+  ingresos: number
+  pronostico: number // lo que esperaba el modelo, sin el ajuste aprendido
+  lluvia: boolean
+  dia_raro: string | null
+}
+
+export interface Estadisticas {
+  desde: string
+  hasta: string
+  simulado: boolean
+  totales: { porciones: number; ingresos: number; dias_con_ventas: number; promedio_diario: number }
+  precision: { acierto_pct: number; dias: number } | null
+  dias: DiaEstadistica[]
+  platos: { plato_id: string; nombre: string; porciones: number; ingresos: number }[]
+  semana: { dia: string; promedio: number | null }[]
+}

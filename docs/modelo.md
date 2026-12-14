@@ -43,14 +43,20 @@ Con **Batch Transform** (`ml.m5.large`) se predice la venta normal de cada plato
 El modelo de SageMaker se entrena con datos simulados, así que no conoce cada restaurante. Para corregirlo sin reentrenar, cada venta que se registra en `POST /sales` se compara con el pronóstico de ese día:
 
 ```
-razón = vendido / pronosticado              (acotada entre 0,25 y 4)
-ajuste = (suma de razones + 3) / (días + 3) (últimos 28 días, acotado entre 0,5 y 2)
-pronóstico = venta normal × ajuste × lluvia × festivo × quincena
+razón_d   = vendido / pronosticado                    (acotada entre 0,25 y 4; últimas 8 semanas)
+peso_d    = 0,97 ^ (días desde la venta más reciente)  (lo de hace 3 semanas pesa la mitad)
+general   = (Σ peso·razón + 3) / (Σ peso + 3)          (3 días neutros)
+del_día   = (Σ peso·razón de ese día de la semana + 2·general) / (Σ peso de ese día + 2)
+pronóstico = venta normal × del_día × lluvia × festivo × quincena     (ajuste acotado entre 0,5 y 2)
 ```
 
-Los 3 días neutros evitan que un día raro cambie mucho el pronóstico: si un plato vende el doble un solo día, sube 25%; si lo hace una semana entera, sube 70%. El dueño marca si llovió para que PreB no confunda el efecto de la lluvia con un cambio en la demanda. La lógica está en `ajuste_aprendido` (`backend/src/preb/plan.py`) y en `ajusteAprendido` (`portal/src/lib/plan.ts`), con el mismo resultado.
+- **Días buenos y malos de cada restaurante:** si los sábados vende 40% más de lo esperado y los lunes 20% menos, PreB aprende los dos por separado. Con pocos sábados registrados manda el ajuste general; con más sábados, el de los sábados.
+- **Un día aislado mueve poco:** un jueves que vende el doble sube el siguiente jueves 50% y los demás días 25%; una racha de varias semanas mueve más.
+- **Lo reciente pesa más**, así que PreB se adapta si el restaurante cambia (nuevo menú, nueva competencia, temporada).
+- **Días raros:** el dueño marca "día raro" (paro, partido, evento, cerró temprano). La venta se guarda marcada, pero no enseña.
+- **La lluvia** se informa al registrar, para no confundir "vendí más sopa porque llovió" con "vendo más sopa".
 
-Con meses de ventas reales, el paso siguiente es reentrenar el modelo con ellas (abajo).
+La lógica está en `ajuste_aprendido` (`backend/src/preb/plan.py`) y en `ajusteAprendido` (`portal/src/lib/plan.ts`); `backend/tests/casos_plan.json` comprueba que den lo mismo. Con meses de ventas reales, el paso siguiente es reentrenar el modelo con ellas (abajo).
 
 ## Cómo reentrenar
 

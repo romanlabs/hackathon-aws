@@ -45,6 +45,8 @@ def herramientas(platos: list[dict], inventario: list[dict]) -> list[dict]:
                 "properties": {
                     "fecha": {"type": "string", "description": "AAAA-MM-DD; omítela si es hoy"},
                     "lluvia": {"type": "boolean", "description": "true si el dueño dice que ese día llovió"},
+                    "dia_raro": {"type": "string", "description": "Motivo si fue un día fuera de lo normal (paro, partido, "
+                                                                  "evento, cerró temprano); así no se aprende de ese día"},
                     "items": {"type": "array", "items": {
                         "type": "object",
                         "properties": {"plato_id": {"type": "string", "enum": pls}, "unidades": {"type": "integer"}},
@@ -172,11 +174,13 @@ def _ventas(d: dict, pls: dict, hoy: str) -> dict | None:
     if not items:
         return None
     lluvia = d.get("lluvia") is True
+    raro = d.get("dia_raro").strip()[:80] if isinstance(d.get("dia_raro"), str) and d["dia_raro"].strip() else None
     lista = ", ".join(f"{porciones(u)} de {pls[pid]['nombre'].lower()}" for pid, u in items.items())
     return {
         "tipo": "ventas",
-        "texto": f"Ventas del {fecha_larga(fecha)}{' (llovió)' if lluvia else ''}: {lista}",
-        "datos": {"fecha": fecha, "lluvia": lluvia, "items": [{"plato_id": k, "unidades": v} for k, v in items.items()]},
+        "texto": f"Ventas del {fecha_larga(fecha)}{' (llovió)' if lluvia else ''}{f' · día raro: {raro}' if raro else ''}: {lista}",
+        "datos": {"fecha": fecha, "lluvia": lluvia, "dia_raro": raro,
+                  "items": [{"plato_id": k, "unidades": v} for k, v in items.items()]},
     }
 
 

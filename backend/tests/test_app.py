@@ -1,5 +1,6 @@
 """Pruebas de la Lambda sin AWS: boto3 se reemplaza por objetos falsos."""
 import json
+from datetime import date, timedelta
 import pathlib
 import sys
 import types
@@ -36,7 +37,7 @@ datos.inventario = lambda _r: [dict(i) for i in INV]
 datos.predicciones = lambda _r, _f: {}
 datos.restaurante_de_clave = lambda _k: "rest-001"
 guardadas = []
-datos.guardar_ventas = lambda _r, f, items: guardadas.append((f, items)) or len(items)
+datos.guardar_ventas = lambda _r, f, items, raro=None, lluvia=False: guardadas.append((f, items, raro)) or len(items)
 creados = []
 dias_registrados = []
 
@@ -48,6 +49,9 @@ def _crear(_r, plato, nuevos):
 
 
 datos.crear_plato = _crear
+ingredientes_creados, inventario_guardado = [], []
+datos.crear_ingrediente = lambda _r, ing: ingredientes_creados.append(ing)
+datos.actualizar_inventario = lambda _r, items: inventario_guardado.extend(items)
 datos.registrar_dia_venta = lambda _r, pid, f: dias_registrados.append((pid, f))
 aprendizajes = {}
 datos.guardar_aprendizaje = lambda _r, pid, a: aprendizajes.__setitem__(pid, a)
@@ -96,6 +100,20 @@ def test_si_bedrock_inventa_un_numero_queda_la_plantilla():
 def test_inventario_valida_entrada():
     assert llamar("PUT", "/inventory", cuerpo={"items": [{"id": "pollo", "stock": -1, "vence_en_dias": 1}]})[0] == 400
     assert llamar("PUT", "/inventory", cuerpo={})[0] == 400
+
+
+def test_crear_ingrediente_y_cambiar_costo():
+    estado, r, _ = llamar("POST", "/inventory", cuerpo={"nombre": "Aguacate Hass", "unidad": "und", "costo": 2500, "stock": 12})
+    assert estado == 201, r
+    assert r["ingredient"]["id"] == "aguacate-hass" and r["ingredient"]["stock"] == 12 and ingredientes_creados[-1]["costo"] == 2500
+    assert llamar("POST", "/inventory", cuerpo={"nombre": "Pollo", "unidad": "g", "costo": 1})[0] == 409  # ya existe
+    assert llamar("POST", "/inventory", cuerpo={"nombre": "Ñame", "unidad": "kg", "costo": 1})[0] == 400
+    assert llamar("POST", "/inventory", cuerpo={"nombre": "Ñame", "unidad": "g", "costo": -5})[0] == 400
+    assert llamar("POST", "/inventory", cuerpo={"unidad": "g", "costo": 5})[0] == 400
+    # El costo es opcional en PUT; si viene, se valida y se guarda.
+    assert llamar("PUT", "/inventory", cuerpo={"items": [{"id": "pollo", "stock": 1000, "vence_en_dias": 2, "costo": 16000}]})[0] == 200
+    assert inventario_guardado[-1]["costo"] == 16000
+    assert llamar("PUT", "/inventory", cuerpo={"items": [{"id": "pollo", "stock": 1000, "vence_en_dias": 2, "costo": "caro"}]})[0] == 400
 
 
 def test_ventas():
@@ -333,11 +351,14 @@ def test_aprende_de_las_ventas():
     original = datos.platos
     datos.platos = lambda _r: [dict(p, aprendizaje={fecha: 2.0}) if p["id"] == "pollo-asado" else dict(p) for p in DEMO["platos"]]
     try:
+        # 2026-12-10 fue jueves: el jueves siguiente sube más (+50%) que un viernes (+25%, el ajuste general).
         estado, f, _ = llamar("GET", "/forecast", {"date": "2026-12-17"})
         pollo = next(p for p in f["forecast"] if p["plato_id"] == "pollo-asado")
-        assert "según tus ventas +25%" in pollo["motivos"]
+        assert "según tus ventas +50%" in pollo["motivos"]
         sin = next(p for p in pronosticar(DEMO["platos"], escenario_por_defecto("2026-12-17")) if p["plato_id"] == "pollo-asado")
-        assert pollo["unidades"] == round(sin["unidades"] * 1.25) or abs(pollo["unidades"] - sin["unidades"] * 1.25) <= 1
+        assert abs(pollo["unidades"] - sin["unidades"] * 1.5) <= 1
+        estado, f, _ = llamar("GET", "/forecast", {"date": "2026-12-18"})
+        assert "según tus ventas +25%" in next(p for p in f["forecast"] if p["plato_id"] == "pollo-asado")["motivos"]
         # Registrar otra vez el mismo día reemplaza la razón: no cuenta doble.
         estado, r, _ = llamar("POST", "/sales", cuerpo={"date": fecha, "items": [{"plato_id": "pollo-asado", "unidades": pron}]})
         assert aprendizajes["pollo-asado"] == {fecha: 1.0} and r["aprendizaje"][0]["ajuste"] == 1.0
@@ -349,7 +370,73 @@ def test_aprende_de_las_ventas():
     assert ajuste_aprendido({"aprendizaje": {fecha: 4.0}}) == 1.75
     assert ajuste_aprendido({"aprendizaje": {f"2026-11-{d:02d}": 4.0 for d in range(1, 31)}}) == 2.0
     assert ajuste_aprendido({"aprendizaje": {f"2026-11-{d:02d}": 0.25 for d in range(1, 31)}}) == 0.5
-    assert ajuste_aprendido({}) == 1.0
+    assert ajuste_aprendido({}) == 1.0 and ajuste_aprendido({}, "2026-12-19") == 1.0
+
+
+def test_dia_raro_no_ensena():
+    original = datos.platos
+    datos.platos = lambda _r: [dict(p, aprendizaje={"2026-12-10": 2.0, "2026-12-09": 1.2}) if p["id"] == "pollo-asado" else dict(p)
+                               for p in DEMO["platos"]]
+    aprendizajes.clear()
+    try:
+        estado, r, _ = llamar("POST", "/sales", cuerpo={"date": "2026-12-10", "dia_raro": "Partido de Colombia",
+                                                        "items": [{"plato_id": "pollo-asado", "unidades": 3}]})
+        assert estado == 201 and r["aprendizaje"] == [] and r["dia_raro"] == "Partido de Colombia"
+        assert guardadas[-1][2] == "Partido de Colombia"            # la venta sí se guarda, marcada
+        assert aprendizajes["pollo-asado"] == {"2026-12-09": 1.2}  # y ese día deja de enseñar
+        assert llamar("POST", "/sales", cuerpo={"date": "2026-12-10", "dia_raro": 5, "items": [{"plato_id": "pollo-asado", "unidades": 3}]})[0] == 400
+        assert llamar("POST", "/sales", cuerpo={"date": "2026-12-10", "dia_raro": True, "items": [{"plato_id": "pollo-asado", "unidades": 3}]})[1]["dia_raro"] == "día raro"
+    finally:
+        datos.platos = original
+
+
+def test_estadisticas():
+    hoy = date.fromisoformat(app._hoy())
+    f1, f2, f3 = ((hoy - timedelta(days=n)).isoformat() for n in (1, 2, 3))
+    filas = [{"fecha": f1, "plato_id": "pollo-asado", "unidades": 30}, {"fecha": f1, "plato_id": "limonada-coco", "unidades": 10},
+             {"fecha": f2, "plato_id": "pollo-asado", "unidades": 20},
+             {"fecha": f3, "plato_id": "pollo-asado", "unidades": 2, "dia_raro": "Paro"},
+             {"fecha": f3, "plato_id": "no-existe", "unidades": 99}]
+    consultas = []
+    original = datos.ventas_entre
+    datos.ventas_entre = lambda _r, d, h: consultas.append((d, h)) or [dict(f) for f in filas]
+    try:
+        estado, r, _ = llamar("GET", "/stats", {"days": "7"})
+        assert estado == 200 and consultas[-1] == ((hoy - timedelta(days=6)).isoformat(), hoy.isoformat())
+        precio = {p["id"]: p["precio"] for p in DEMO["platos"]}
+        assert r["totales"]["porciones"] == 62 and r["totales"]["dias_con_ventas"] == 3
+        assert r["totales"]["ingresos"] == 52 * precio["pollo-asado"] + 10 * precio["limonada-coco"]
+        assert [d["fecha"] for d in r["dias"]] == [f3, f2, f1] and r["dias"][0]["dia_raro"] == "Paro"
+        assert r["platos"][0] == {"plato_id": "pollo-asado", "nombre": next(p["nombre"] for p in DEMO["platos"] if p["id"] == "pollo-asado"),
+                                  "porciones": 52, "ingresos": 52 * precio["pollo-asado"]}
+        assert r["precision"]["dias"] == 2 and 0 <= r["precision"]["acierto_pct"] <= 100  # el día raro no cuenta
+        assert len(r["semana"]) == 7 and r["semana"][0]["dia"] == "lunes"
+        assert llamar("GET", "/stats", {"days": "3"})[0] == 400 and llamar("GET", "/stats", {"days": "x"})[0] == 400
+        datos.ventas_entre = lambda *_: []
+        estado, r, _ = llamar("GET", "/stats")
+        assert estado == 200 and r["dias"] == [] and r["precision"] is None and r["totales"]["promedio_diario"] == 0
+    finally:
+        datos.ventas_entre = original
+
+
+def test_aprendizaje_por_dia_y_reciente():
+    from preb.plan import ajuste_aprendido
+    # 4 semanas: los sábados se vende 40% más de lo esperado y los lunes 20% menos; el resto, lo esperado.
+    apr = {}
+    for semana in range(4):
+        for d in range(7):
+            f = date(2026, 11, 2) + timedelta(days=semana * 7 + d)  # 2 de noviembre fue lunes
+            apr[f.isoformat()] = 1.4 if f.weekday() == 5 else 0.8 if f.weekday() == 0 else 1.0
+    plato = {"aprendizaje": apr}
+    sabado, lunes, miercoles = ajuste_aprendido(plato, "2026-12-05"), ajuste_aprendido(plato, "2026-11-30"), ajuste_aprendido(plato, "2026-12-02")
+    assert sabado >= 1.22 and lunes <= 0.9 and 0.97 <= miercoles <= 1.03, (sabado, lunes, miercoles)
+    # Lo reciente pesa más: una racha nueva mueve más que la misma racha hace un mes.
+    viejo = {f"2026-11-{d:02d}": (1.5 if d <= 7 else 1.0) for d in range(1, 29)}
+    nuevo = {f"2026-11-{d:02d}": (1.5 if d >= 22 else 1.0) for d in range(1, 29)}
+    assert ajuste_aprendido({"aprendizaje": nuevo}) > ajuste_aprendido({"aprendizaje": viejo})
+    # Solo cuenta lo último: con más de 56 días, los más viejos se olvidan.
+    largo = {(date(2026, 9, 1) + timedelta(days=i)).isoformat(): (3.0 if i < 30 else 1.0) for i in range(90)}
+    assert ajuste_aprendido({"aprendizaje": largo}) == 1.0
 
 
 def test_ruta_inexistente_y_options():

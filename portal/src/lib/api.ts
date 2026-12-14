@@ -5,7 +5,8 @@ import {
   APRENDIZAJE_MAX_DIAS, ajusteAprendido, cantidad, calcularPlan, efectosPromedio, escenarioPorDefecto, fechaLarga,
   hoyColombia, pesos, porciones, pronosticar, razonVenta, slug,
 } from './plan'
-import type { Aprendido, Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Propuesta, Venta } from './types'
+import { estadisticasDemo } from './estadisticas'
+import type { Aprendido, Escenario, Estadisticas, Ingrediente, IngredienteNuevo, MensajeChat, Plan, Plato, PlatoNuevo, Propuesta, Venta } from './types'
 
 const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
 const CLAVE = import.meta.env.VITE_API_KEY as string | undefined
@@ -62,10 +63,12 @@ export async function obtenerPlatos(): Promise<Plato[]> {
 export interface ResultadoVentas {
   guardadas: number
   aprendizaje: Aprendido[]
+  dia_raro?: string
 }
 
 // lluvia: si llovió ese día. Así PreB no confunde "vendí más sopa porque llovió" con "vendo más sopa".
-export async function guardarVentas(fecha: string, items: Venta[], lluvia = false): Promise<ResultadoVentas> {
+// diaRaro: motivo de un día fuera de lo normal (paro, partido…). Las ventas se guardan, pero no enseñan.
+export async function guardarVentas(fecha: string, items: Venta[], lluvia = false, diaRaro: string | null = null): Promise<ResultadoVentas> {
   if (MODO === 'demo') {
     if (fecha > hoyColombia()) throw new Error('No se pueden registrar ventas de una fecha futura')
     for (const v of items) {
@@ -84,6 +87,11 @@ export async function guardarVentas(fecha: string, items: Venta[], lluvia = fals
       if (p.venta_estimada !== undefined && !ventasDemo.has(`${fecha}#${p.id}`)) {
         nuevo = { ...nuevo, dias_con_venta: (p.dias_con_venta ?? 0) + 1 }
       }
+      if (diaRaro) {
+        if (!p.aprendizaje || !(fecha in p.aprendizaje)) return nuevo
+        const resto = Object.fromEntries(Object.entries(p.aprendizaje).filter(([f]) => f !== fecha))
+        return { ...nuevo, aprendizaje: resto }
+      }
       const razon = razonVenta(u, pron.get(p.id) ?? 0)
       if (razon === null) return nuevo
       const todo = { ...(p.aprendizaje ?? {}), [fecha]: razon }
@@ -92,10 +100,12 @@ export async function guardarVentas(fecha: string, items: Venta[], lluvia = fals
       return { ...nuevo, aprendizaje: apr }
     })
     for (const v of items) ventasDemo.set(`${fecha}#${v.plato_id}`, v.unidades)
-    return { guardadas: items.length, aprendizaje }
+    return { guardadas: items.length, aprendizaje, dia_raro: diaRaro ?? undefined }
   }
-  const r = await llamar<Partial<ResultadoVentas>>('/sales', { method: 'POST', body: JSON.stringify({ date: fecha, items, lluvia }) })
-  return { guardadas: r.guardadas ?? items.length, aprendizaje: r.aprendizaje ?? [] }
+  const r = await llamar<Partial<ResultadoVentas>>('/sales', {
+    method: 'POST', body: JSON.stringify({ date: fecha, items, lluvia, ...(diaRaro ? { dia_raro: diaRaro } : {}) }),
+  })
+  return { guardadas: r.guardadas ?? items.length, aprendizaje: r.aprendizaje ?? [], dia_raro: r.dia_raro }
 }
 
 // Ventas ya registradas en esta sesión (solo modo demo; la API no tiene GET /sales).
@@ -130,9 +140,26 @@ export async function crearPlato(nuevo: PlatoNuevo): Promise<Plato> {
   return plato
 }
 
+// Estadísticas de los últimos días: ventas registradas en el portal o enviadas por un sistema de caja a POST /sales.
+export async function obtenerEstadisticas(dias: number, platos: Plato[]): Promise<Estadisticas> {
+  if (MODO === 'demo') return estadisticasDemo(platos, dias)
+  return llamar<Estadisticas>(`/stats?days=${dias}`)
+}
+
 export async function obtenerInventario(): Promise<Ingrediente[]> {
   if (MODO === 'demo') return inventarioDemo.map((i) => ({ ...i }))
   return (await llamar<{ inventory: Ingrediente[] }>('/inventory')).inventory
+}
+
+// Un ingrediente suelto, sin plato: mismas reglas que POST /inventory.
+export async function crearIngrediente(n: IngredienteNuevo): Promise<Ingrediente> {
+  if (MODO === 'api') return (await llamar<{ ingredient: Ingrediente }>('/inventory', { method: 'POST', body: JSON.stringify(n) })).ingredient
+  const id = slug(n.nombre)
+  if (!id) throw new Error('El nombre necesita letras o números')
+  if (inventarioDemo.some((i) => i.id === id)) throw new Error(`El ingrediente ${id} ya existe`)
+  const ing: Ingrediente = { id, ...n, nombre: n.nombre.trim() }
+  inventarioDemo = [...inventarioDemo, ing]
+  return ing
 }
 
 export async function guardarInventario(items: Ingrediente[]): Promise<void> {
@@ -144,7 +171,7 @@ export async function guardarInventario(items: Ingrediente[]): Promise<void> {
   await llamar('/inventory', {
     method: 'PUT',
     body: JSON.stringify({
-      items: items.map(({ id, stock, vence_en_dias }) => ({ id, stock: limpio(stock), vence_en_dias: limpio(vence_en_dias) })),
+      items: items.map(({ id, stock, vence_en_dias, costo }) => ({ id, stock: limpio(stock), vence_en_dias: limpio(vence_en_dias), costo: limpio(costo) })),
     }),
   })
 }

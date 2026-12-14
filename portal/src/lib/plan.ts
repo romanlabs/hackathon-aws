@@ -19,20 +19,45 @@ const RANGO = 0.15 // el pronóstico tiene un error típico de ±15%
 export const DIAS_PARA_MODELO = 14 // un plato nuevo usa su venta estimada hasta tener 14 días de ventas
 export const MOTIVO_NUEVO = 'plato nuevo: venta estimada'
 
-// Aprendizaje con el uso (igual que el backend): cada venta registrada se compara con lo pronosticado.
-// El ajuste es el promedio de vendido/pronosticado encogido hacia 1 con PRIOR días neutros.
+// Aprendizaje con el uso (igual que el backend, preb/plan.py): cada venta registrada se compara con lo pronosticado.
+// Lo reciente pesa más; hay un ajuste general por plato y otro por día de la semana, encogido hacia el general.
 export const APRENDIZAJE_PRIOR = 3
-export const APRENDIZAJE_MAX_DIAS = 28
+export const APRENDIZAJE_PRIOR_DIA = 2
+export const APRENDIZAJE_MAX_DIAS = 56
+const DECAIMIENTO = 0.97
 export const MOTIVO_APRENDIDO = 'según tus ventas'
 
-export function ajusteAprendido(p: Pick<Plato, 'aprendizaje'>): number {
+function diasEntre(a: string, b: string): number {
+  return Math.round((parseFecha(b).getTime() - parseFecha(a).getTime()) / 86400000)
+}
+
+function peso(edad: number): number {
+  let w = 1 // multiplicación repetida, igual que el backend: mismo número exacto
+  for (let k = 0; k < edad; k++) w *= DECAIMIENTO
+  return w
+}
+
+const acotar = (x: number) => Math.round(Math.min(2, Math.max(0.5, x)) * 100) / 100
+
+export function ajusteAprendido(p: Pick<Plato, 'aprendizaje'>, fecha?: string): number {
   const a = p.aprendizaje ?? {}
-  const razones = Object.keys(a).sort().slice(-APRENDIZAJE_MAX_DIAS).map((f) => a[f])
-  if (!razones.length) return 1
-  let total = 0
-  for (const r of razones) total += r // en orden de fecha, igual que el backend
-  const crudo = (total + APRENDIZAJE_PRIOR) / (razones.length + APRENDIZAJE_PRIOR)
-  return Math.round(Math.min(2, Math.max(0.5, crudo)) * 100) / 100
+  const fechas = Object.keys(a).sort().slice(-APRENDIZAJE_MAX_DIAS)
+  if (!fechas.length) return 1
+  const ultima = fechas[fechas.length - 1]
+  const dia = fecha ? parseFecha(fecha).getDay() : null
+  let suma = 0, pesos = 0, sumaD = 0, pesosD = 0
+  for (const f of fechas) {
+    const w = peso(diasEntre(f, ultima))
+    suma += w * a[f]
+    pesos += w
+    if (dia !== null && parseFecha(f).getDay() === dia) {
+      sumaD += w * a[f]
+      pesosD += w
+    }
+  }
+  const general = (suma + APRENDIZAJE_PRIOR) / (pesos + APRENDIZAJE_PRIOR)
+  if (dia === null) return acotar(general)
+  return acotar((sumaD + APRENDIZAJE_PRIOR_DIA * general) / (pesosD + APRENDIZAJE_PRIOR_DIA))
 }
 
 export function razonVenta(vendidas: number, pronosticadas: number): number | null {
@@ -117,7 +142,7 @@ export function pronosticar(platos: Plato[], esc: Escenario, aprender = true): P
       normal *= p.efectos.fin_de_semana
       if (p.efectos.fin_de_semana !== 1) motivos.push(`fin de semana ${pct(p.efectos.fin_de_semana)}`)
     }
-    const ajuste = aprender ? ajusteAprendido(p) : 1
+    const ajuste = aprender ? ajusteAprendido(p, esc.fecha) : 1
     if (ajuste !== 1) {
       normal *= ajuste
       motivos.push(`${MOTIVO_APRENDIDO} ${pct(ajuste)}`)

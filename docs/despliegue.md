@@ -41,6 +41,7 @@ aws apigateway get-api-key --api-key <IdClaveDemo> --include-value --query value
 cd backend
 python scripts/cargar_demo.py --region us-east-2 --perfil preb
 python ml/entrenar.py --perfil preb      # opcional: predicciones del modelo (ver modelo.md)
+python ml/sembrar_ventas.py --perfil preb --dias 42   # opcional: ventas simuladas para la página Estadísticas (no pisa ventas reales)
 ```
 
 Usuario de prueba del portal (Cognito no permite registrarse solo):
