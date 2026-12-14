@@ -615,3 +615,11 @@ input.celda:focus-visible { outline: none; box-shadow: 0 0 0 3.5px color-mix(in 
   /* Chat a pantalla completa por encima de la barra de pestañas */
   .chat { height: calc(100dvh - 230px - env(safe-area-inset-bottom)); }
 }
+
+/* Ventas: lo que PreB aprendió (lista agrupada inset, como Ajustes) */
+.aprendido { list-style: none; margin: 0; padding: 0; }
+.aprendido li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 11px 0; position: relative; }
+.aprendido li + li::before { content: ''; position: absolute; top: 0; left: 0; right: 0; border-top: 0.5px solid var(--linea); }
+.aprendido .texto { display: flex; flex-direction: column; min-width: 0; }
+.aprendido .que { font-size: 1.0625rem; line-height: 22px; letter-spacing: -0.026em; }
+.aprendido .por { font-size: 0.9375rem; line-height: 20px; color: var(--tenue); letter-spacing: -0.015em; }

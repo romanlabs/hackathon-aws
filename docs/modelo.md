@@ -38,6 +38,20 @@ Con **Batch Transform** (`ml.m5.large`) se predice la venta normal de cada plato
 - La tabla de festivos está fija en el código hasta enero de 2027.
 - Las predicciones cubren 60 días; después la API vuelve a `base × factor del día`.
 
+## Aprendizaje con el uso
+
+El modelo de SageMaker se entrena con datos simulados, así que no conoce cada restaurante. Para corregirlo sin reentrenar, cada venta que se registra en `POST /sales` se compara con el pronóstico de ese día:
+
+```
+razón = vendido / pronosticado              (acotada entre 0,25 y 4)
+ajuste = (suma de razones + 3) / (días + 3) (últimos 28 días, acotado entre 0,5 y 2)
+pronóstico = venta normal × ajuste × lluvia × festivo × quincena
+```
+
+Los 3 días neutros evitan que un día raro cambie mucho el pronóstico: si un plato vende el doble un solo día, sube 25%; si lo hace una semana entera, sube 70%. El dueño marca si llovió para que PreB no confunda el efecto de la lluvia con un cambio en la demanda. La lógica está en `ajuste_aprendido` (`backend/src/preb/plan.py`) y en `ajusteAprendido` (`portal/src/lib/plan.ts`), con el mismo resultado.
+
+Con meses de ventas reales, el paso siguiente es reentrenar el modelo con ellas (abajo).
+
 ## Cómo reentrenar
 
 ```bash

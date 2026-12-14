@@ -97,6 +97,13 @@ def platos(restaurante_id: str) -> list[dict]:
         if "venta_estimada" in it:
             it["venta_estimada"] = _num(it["venta_estimada"], it["base"])
             it["dias_con_venta"] = len(dias) if isinstance(dias, (set, list)) else 0
+        # Aprendizaje con el uso: {fecha: vendido/pronosticado}. Se descartan valores que no son números.
+        apr = it.get("aprendizaje")
+        apr = {str(f): _num(r, 1) for f, r in apr.items()} if isinstance(apr, dict) else {}
+        if apr:
+            it["aprendizaje"] = apr
+        else:
+            it.pop("aprendizaje", None)
         it["receta"] = [{"ingrediente_id": l["ingrediente_id"], "cantidad": _num(l.get("cantidad"), 0)}
                         for l in (it["receta"] if isinstance(it["receta"], list) else [])
                         if isinstance(l, dict) and "ingrediente_id" in l]
@@ -187,4 +194,14 @@ def registrar_dia_venta(restaurante_id: str, plato_id: str, fecha: str) -> None:
         UpdateExpression="ADD dias_venta :d",
         ConditionExpression="attribute_exists(plato_id)",
         ExpressionAttributeValues={":d": {fecha}},
+    )
+
+
+def guardar_aprendizaje(restaurante_id: str, plato_id: str, aprendizaje: dict[str, float]) -> None:
+    """Reemplaza el mapa {fecha: vendido/pronosticado} del plato (ya recortado a los últimos días)."""
+    _db.Table(T_PLATOS).update_item(
+        Key={"restaurante_id": restaurante_id, "plato_id": plato_id},
+        UpdateExpression="SET aprendizaje = :a",
+        ConditionExpression="attribute_exists(plato_id)",
+        ExpressionAttributeValues={":a": a_dynamo(aprendizaje)},
     )

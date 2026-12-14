@@ -1,8 +1,11 @@
 // Cliente de la API de PreB. Si no hay VITE_API_URL, el portal funciona en modo demo:
 // calcula el plan en el navegador con los datos simulados, con la misma lógica que el backend.
 import { INGREDIENTES, PLATOS } from '../data/demo'
-import { cantidad, calcularPlan, efectosPromedio, fechaLarga, hoyColombia, pesos, porciones, slug } from './plan'
-import type { Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Venta } from './types'
+import {
+  APRENDIZAJE_MAX_DIAS, ajusteAprendido, cantidad, calcularPlan, efectosPromedio, escenarioPorDefecto, fechaLarga,
+  hoyColombia, pesos, porciones, pronosticar, razonVenta, slug,
+} from './plan'
+import type { Aprendido, Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Venta } from './types'
 
 const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
 const CLAVE = import.meta.env.VITE_API_KEY as string | undefined
@@ -56,21 +59,43 @@ export async function obtenerPlatos(): Promise<Plato[]> {
   return (await llamar<{ dishes: Plato[] }>('/dishes')).dishes
 }
 
-export async function guardarVentas(fecha: string, items: Venta[]): Promise<number> {
+export interface ResultadoVentas {
+  guardadas: number
+  aprendizaje: Aprendido[]
+}
+
+// lluvia: si llovió ese día. Así PreB no confunde "vendí más sopa porque llovió" con "vendo más sopa".
+export async function guardarVentas(fecha: string, items: Venta[], lluvia = false): Promise<ResultadoVentas> {
   if (MODO === 'demo') {
     if (fecha > hoyColombia()) throw new Error('No se pueden registrar ventas de una fecha futura')
     for (const v of items) {
-      const plato = platosDemo.find((p) => p.id === v.plato_id)
-      if (!plato) throw new Error(`El plato ${v.plato_id} no existe`)
-      // Mismo conteo que el backend: un día con ventas registradas, sin contar dos veces el mismo día.
-      if (plato.venta_estimada !== undefined && !ventasDemo.has(`${fecha}#${v.plato_id}`)) {
-        platosDemo = platosDemo.map((p) => (p.id === v.plato_id ? { ...p, dias_con_venta: (p.dias_con_venta ?? 0) + 1 } : p))
-      }
-      ventasDemo.set(`${fecha}#${v.plato_id}`, v.unidades)
+      if (!platosDemo.some((p) => p.id === v.plato_id)) throw new Error(`El plato ${v.plato_id} no existe`)
     }
-    return items.length
+    // Mismo aprendizaje que el backend: lo vendido contra el pronóstico sin ajuste de ese día.
+    const esc = { ...escenarioPorDefecto(fecha), lluvia }
+    const pron = new Map(pronosticar(platosDemo, esc, false).map((p) => [p.plato_id, p.unidades]))
+    const vendidas = new Map(items.map((v) => [v.plato_id, v.unidades]))
+    const aprendizaje: Aprendido[] = []
+    platosDemo = platosDemo.map((p) => {
+      const u = vendidas.get(p.id)
+      if (u === undefined) return p
+      let nuevo = p
+      // Mismo conteo que el backend: un día con ventas registradas, sin contar dos veces el mismo día.
+      if (p.venta_estimada !== undefined && !ventasDemo.has(`${fecha}#${p.id}`)) {
+        nuevo = { ...nuevo, dias_con_venta: (p.dias_con_venta ?? 0) + 1 }
+      }
+      const razon = razonVenta(u, pron.get(p.id) ?? 0)
+      if (razon === null) return nuevo
+      const todo = { ...(p.aprendizaje ?? {}), [fecha]: razon }
+      const apr = Object.fromEntries(Object.keys(todo).sort().slice(-APRENDIZAJE_MAX_DIAS).map((f) => [f, todo[f]]))
+      aprendizaje.push({ plato_id: p.id, vendidas: u, pronostico: pron.get(p.id) ?? 0, ajuste: ajusteAprendido({ aprendizaje: apr }), dias: Object.keys(apr).length })
+      return { ...nuevo, aprendizaje: apr }
+    })
+    for (const v of items) ventasDemo.set(`${fecha}#${v.plato_id}`, v.unidades)
+    return { guardadas: items.length, aprendizaje }
   }
-  return (await llamar<{ guardadas: number }>('/sales', { method: 'POST', body: JSON.stringify({ date: fecha, items }) })).guardadas
+  const r = await llamar<Partial<ResultadoVentas>>('/sales', { method: 'POST', body: JSON.stringify({ date: fecha, items, lluvia }) })
+  return { guardadas: r.guardadas ?? items.length, aprendizaje: r.aprendizaje ?? [] }
 }
 
 // Ventas ya registradas en esta sesión (solo modo demo; la API no tiene GET /sales).

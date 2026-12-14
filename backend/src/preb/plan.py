@@ -17,6 +17,34 @@ MARGEN = 1.1
 RANGO = 0.15
 DIAS_PARA_MODELO = 14  # un plato nuevo usa su venta estimada hasta tener 14 días de ventas
 MOTIVO_NUEVO = "plato nuevo: venta estimada"
+# Aprendizaje con el uso: cada venta registrada se compara con lo que PreB pronosticó para ese día.
+# El ajuste es el promedio de (vendido / pronosticado), "encogido" hacia 1 con PRIOR días ficticios
+# para que un solo día raro no mueva mucho el pronóstico.
+APRENDIZAJE_PRIOR = 3
+APRENDIZAJE_MAX_DIAS = 28
+AJUSTE_MIN, AJUSTE_MAX = 0.5, 2.0
+RAZON_MIN, RAZON_MAX = 0.25, 4.0
+MOTIVO_APRENDIDO = "según tus ventas"
+
+
+def ajuste_aprendido(plato: dict) -> float:
+    """Factor que corrige el pronóstico del plato según sus ventas reales (1 = sin corrección)."""
+    a = plato.get("aprendizaje") or {}
+    razones = [float(a[f]) for f in sorted(a)][-APRENDIZAJE_MAX_DIAS:]
+    if not razones:
+        return 1.0
+    total = 0.0
+    for r in razones:  # suma en orden de fecha: el portal suma igual y el redondeo coincide
+        total += r
+    crudo = (total + APRENDIZAJE_PRIOR) / (len(razones) + APRENDIZAJE_PRIOR)
+    return _round(min(AJUSTE_MAX, max(AJUSTE_MIN, crudo)) * 100) / 100
+
+
+def razon_venta(vendidas: float, pronosticadas: float) -> float | None:
+    """vendido / pronosticado, acotado. None si el pronóstico era casi 0 (no hay con qué comparar)."""
+    if pronosticadas < 1:
+        return None
+    return _round(min(RAZON_MAX, max(RAZON_MIN, vendidas / pronosticadas)) * 1000) / 1000
 
 
 def es_nuevo(plato: dict) -> bool:
@@ -52,11 +80,13 @@ def _round(x: float) -> int:
     return math.floor(x + 0.5)
 
 
-def pronosticar(platos: list[dict], esc: dict, base_modelo: dict[str, float] | None = None) -> list[dict]:
+def pronosticar(platos: list[dict], esc: dict, base_modelo: dict[str, float] | None = None,
+                aprender: bool = True) -> list[dict]:
     """Pronóstico por plato.
 
     base_modelo: si existe la predicción de SageMaker para esa fecha ({plato_id: unidades}),
     se usa como venta normal del día en lugar de base × factor del día.
+    aprender: aplica el ajuste aprendido de las ventas reales (False para medir el error del pronóstico).
     """
     dia = _dow(esc["fecha"])
     finde = dia in (0, 6)
@@ -78,6 +108,10 @@ def pronosticar(platos: list[dict], esc: dict, base_modelo: dict[str, float] | N
                 normal *= p["efectos"]["fin_de_semana"]
                 if p["efectos"]["fin_de_semana"] != 1:
                     motivos.append(f"fin de semana {_pct(p['efectos']['fin_de_semana'])}")
+        ajuste = ajuste_aprendido(p) if aprender else 1.0
+        if ajuste != 1:
+            normal *= ajuste
+            motivos.append(f"{MOTIVO_APRENDIDO} {_pct(ajuste)}")
         f = 1.0
         for clave, nombre in (("festivo", "festivo"), ("quincena", "quincena"), ("lluvia", "lluvia")):
             factor = p["efectos"][clave]
@@ -204,7 +238,8 @@ def calcular_plan(platos: list[dict], ingredientes: list[dict], esc: dict,
     prep_acc = []
 
     def motivos_sin_dia(p: dict) -> str:
-        return ", ".join(m for m in p["motivos"] if not m.startswith(dia) and m not in ("modelo SageMaker", MOTIVO_NUEVO))
+        return ", ".join(m for m in p["motivos"] if not m.startswith(dia) and m not in ("modelo SageMaker", MOTIVO_NUEVO)
+                         and not m.startswith(MOTIVO_APRENDIDO))
 
     subida = next((c for c in cambios if c["r"] >= 1.2), None)
     if subida:

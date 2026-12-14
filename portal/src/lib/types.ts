@@ -38,6 +38,17 @@ export interface Plato {
   venta_estimada?: number
   dias_con_venta?: number
   creado?: string // AAAA-MM-DD
+  // Aprendizaje con el uso: {fecha: vendido / pronosticado}. Corrige el pronóstico del plato.
+  aprendizaje?: Record<string, number>
+}
+
+// Lo que PreB aprendió al registrar ventas (respuesta de POST /sales).
+export interface Aprendido {
+  plato_id: string
+  vendidas: number
+  pronostico: number
+  ajuste: number
+  dias: number
 }
 
 export const CATEGORIAS: Plato['categoria'][] = ['Plato fuerte', 'Sopa', 'Bebida', 'Postre', 'Rápida']

@@ -315,8 +315,10 @@ paths:
         '409': { description: El plato o un ingrediente nuevo ya existe }
   /sales:
     post:
-      summary: Registrar las ventas de un día
-      description: La fecha no puede ser futura. Cada plato_id debe existir. Volver a enviar el mismo día y plato reemplaza el valor.
+      summary: Registrar las ventas de un día (PreB aprende de ellas)
+      description: >
+        La fecha no puede ser futura. Cada plato_id debe existir. Volver a enviar el mismo día y plato reemplaza el valor.
+        Cada venta se compara con el pronóstico de ese día y corrige el pronóstico futuro del plato (ver aprendizaje).
       requestBody:
         required: true
         content:
@@ -326,6 +328,7 @@ paths:
               required: [date, items]
               properties:
                 date: { type: string, format: date }
+                lluvia: { type: boolean, description: Si llovió ese día. Evita confundir el efecto de la lluvia con un cambio de demanda. }
                 items:
                   type: array
                   items:
@@ -339,5 +342,18 @@ paths:
           description: Guardadas
           content:
             application/json:
-              schema: { type: object, properties: { guardadas: { type: integer } } }
+              schema:
+                type: object
+                properties:
+                  guardadas: { type: integer }
+                  aprendizaje:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        plato_id: { type: string }
+                        vendidas: { type: integer }
+                        pronostico: { type: integer, description: Pronóstico de ese día sin ajuste }
+                        ajuste: { type: number, description: Factor que se aplica desde ahora al pronóstico del plato (0,5 a 2) }
+                        dias: { type: integer, description: Días de ventas que forman el ajuste (máximo 28) }
         '400': { $ref: '#/components/responses/Error400' }

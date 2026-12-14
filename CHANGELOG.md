@@ -9,6 +9,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Pestaña "Ventas del día" en el portal para registrar las porciones vendidas por plato (`POST /v1/sales`).
 - `POST /v1/dishes` y botón "Nuevo plato" en Inventario y recetas: nombre, categoría, precio, venta diaria estimada e ingredientes por porción, incluso ingredientes nuevos que se crean en el inventario en la misma operación.
 - Un plato nuevo pronostica con su venta estimada (con los factores de día, lluvia, festivo y quincena promedio de su categoría) hasta tener 14 días de ventas.
+- PreB aprende con el uso: cada venta registrada se compara con el pronóstico de ese día y ajusta el pronóstico futuro del plato (motivo "según tus ventas"). `POST /v1/sales` acepta `lluvia` y devuelve `aprendizaje`; la pestaña Ventas muestra lo que aprendió.
+- Los interruptores del simulador muestran los números al instante y luego el texto de Bedrock.
 
 ### Cambiado
 
