@@ -130,11 +130,10 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
           <div className="marca-texto"><b>PreB</b><span>copiloto de demanda</span></div>
           <button className="plegar" onClick={() => setPlegada((v) => !v)} aria-expanded={!plegada}
             aria-label={plegada ? 'Mostrar la barra lateral' : 'Ocultar la barra lateral'} title={plegada ? 'Mostrar la barra lateral' : 'Ocultar la barra lateral'}>
-            <svg viewBox="0 0 24 24" {...t} aria-hidden="true">
-              <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
-              <path d="M9 4.5v15" />
-              <path d="M5.6 8h1.4M5.6 10.8h1.4M5.6 13.6h1.4" />
-              <path d={plegada ? 'M13.5 9.5 16 12l-2.5 2.5' : 'M15.5 9.5 13 12l2.5 2.5'} />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+              <rect x="2.75" y="4.25" width="18.5" height="15.5" rx="3.5" />
+              <path d="M9.25 4.25v15.5" />
+              <path d="M5.25 8h1.5M5.25 10.75h1.5M5.25 13.5h1.5" />
             </svg>
           </button>
         </div>
