@@ -4,7 +4,7 @@
 ![Región AWS](https://img.shields.io/badge/AWS-us--east--2-orange)
 ![Python](https://img.shields.io/badge/Python-3.13-blue)
 ![React](https://img.shields.io/badge/React-19-61dafb)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.1.0-green)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.2.0-green)
 
 Proyecto del equipo **Coffee** para el hackathon "AWS desde Cero" de Código Facilito y AWS (11 al 14 de diciembre de 2026), reto **Copilotos inteligentes**.
 
@@ -14,11 +14,12 @@ PreB le dice al dueño de un restaurante pequeño, cada noche, **qué comprar, c
 
 - **Pronóstico de demanda:** un modelo XGBoost entrenado en Amazon SageMaker predice cuántas porciones de cada plato se van a vender (MAE de validación: 4,07 porciones sobre datos simulados).
 - **Plan del día:** el código lo calcula con `pronóstico × receta − inventario`. Las cantidades nunca las inventa la IA.
-- **Redacción:** Amazon Bedrock (Nova Lite) escribe las recomendaciones y responde el chat en español sencillo. Si escribe un número que no está en el plan, el texto se descarta y se usa la plantilla.
-- **Aprende con el uso:** cada venta que registra el dueño (o su sistema de caja por la API) se compara con lo pronosticado y corrige el pronóstico de ese plato, por día de la semana y con más peso para lo reciente ("según tus ventas +15%"). Los días raros (paro, partido, evento) se marcan y no enseñan. Así se adapta a cada restaurante aunque el modelo se haya entrenado con datos simulados.
+- **Redacción y chat:** Amazon Bedrock (Nova Lite) escribe las recomendaciones en español sencillo. En el chat también propone cambios ("llegaron 5 kg de pollo", "hoy vendí 30 bandejas") que el dueño confirma antes de guardar. Si escribe un número que no está en los datos, la frase se descarta.
+- **Aprende con el uso:** cada venta que registra el dueño (o su sistema de caja por la API) se compara con lo pronosticado y corrige el pronóstico de ese plato, por día de la semana y con más peso para lo reciente ("según tus ventas +15%"). Los días fuera de lo normal (paro, partido, corte de luz) se marcan y no enseñan. Así se adapta a cada restaurante aunque el modelo se haya entrenado con datos simulados.
 - **Simulador "¿Y si…?":** lluvia, festivo y quincena recalculan el plan en vivo.
+- **Inventario y recetas:** existencias, costos editables, ingredientes y platos nuevos; un plato nuevo pronostica con su venta estimada hasta tener 14 días de ventas.
 - **Estadísticas:** gráficas de lo vendido frente a lo pronosticado, tus días buenos y malos de la semana, los platos más vendidos y el acierto del pronóstico. Si un sistema de caja o facturación envía sus ventas a la API, todo se ve aquí.
-- **API para terceros:** un POS, una app de domicilios o un bot de WhatsApp pueden pedir el pronóstico con una clave de API, en plan Gratis o Pro.
+- **API para terceros:** un POS, una app de domicilios o un bot de WhatsApp pueden pedir el pronóstico y enviar las ventas del día con una clave de API, en plan Gratis o Pro.
 
 ## Arquitectura
 

@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-12-14
+
 ### Agregado
 
 - Pestaña "Ventas del día" en el portal para registrar las porciones vendidas por plato (`POST /v1/sales`).

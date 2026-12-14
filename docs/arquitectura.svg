@@ -27,7 +27,7 @@
 
   <rect width="1280" height="760" fill="#f2f2f7"/>
   <text x="48" y="70" class="t">PreB en AWS</text>
-  <text x="48" y="100" class="st">El código calcula las cantidades; SageMaker pronostica la demanda; Bedrock solo redacta.</text>
+  <text x="48" y="100" class="st">SageMaker pronostica, el código calcula y aprende de cada venta, Bedrock redacta y propone; el dueño confirma.</text>
 
   <!-- Usuarios -->
   <g>
@@ -41,9 +41,9 @@
     <rect x="48" y="452" width="200" height="86" rx="20" class="caja"/>
     <rect x="66" y="472" width="40" height="40" rx="10" fill="#5856d6"/>
     <path d="M80 483l-6 9 6 9M92 483l6 9-6 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="118" y="489" class="n">POS, domicilios</text>
-    <text x="118" y="509" class="n">o WhatsApp</text>
-    <text x="118" y="527" class="d">API con x-api-key</text>
+    <text x="118" y="489" class="n">Caja, POS o</text>
+    <text x="118" y="509" class="n">facturación</text>
+    <text x="118" y="527" class="d">POST /v1/sales</text>
   </g>
 
   <!-- Nube AWS -->
@@ -78,16 +78,16 @@
   <rect x="658" y="472" width="40" height="40" rx="10" fill="#ff8d28"/>
   <path d="M667 503l9-22h5l9 22h-5l-6.5-15-6.5 15z" fill="#fff"/>
   <text x="710" y="488" class="n">AWS Lambda</text>
-  <text x="710" y="508" class="d">Python 3.13 · arm64</text>
-  <text x="710" y="526" class="d">calcula el plan del día</text>
+  <text x="710" y="508" class="d">plan y estadísticas</text>
+  <text x="710" y="526" class="d">aprende de las ventas</text>
 
   <!-- Bedrock -->
   <rect x="640" y="300" width="236" height="96" rx="20" class="caja"/>
   <rect x="658" y="320" width="40" height="40" rx="10" fill="#0088ff"/>
   <path d="M678 327l2.6 7.4 7.4 2.6-7.4 2.6-2.6 7.4-2.6-7.4-7.4-2.6 7.4-2.6z" fill="#fff"/>
   <text x="710" y="336" class="n">Amazon Bedrock</text>
-  <text x="710" y="356" class="d">Nova Lite redacta acciones</text>
-  <text x="710" y="374" class="d">y chat; números validados</text>
+  <text x="710" y="356" class="d">redacta y propone cambios</text>
+  <text x="710" y="374" class="d">con números validados</text>
 
   <!-- DynamoDB -->
   <rect x="640" y="604" width="236" height="96" rx="20" class="caja"/>
@@ -96,7 +96,7 @@
   <path d="M667 633v16c0 2.2 4.9 4 11 4s11-1.8 11-4v-16c0 2.2-4.9 4-11 4s-11-1.8-11-4z" fill="#fff" opacity=".85"/>
   <text x="710" y="640" class="n">Amazon DynamoDB</text>
   <text x="710" y="660" class="d">platos, inventario, ventas,</text>
-  <text x="710" y="678" class="d">predicciones, clientes</text>
+  <text x="710" y="678" class="d">aprendizaje, predicciones</text>
 
   <!-- SageMaker -->
   <rect x="950" y="186" width="252" height="300" rx="22" fill="none" stroke="#34c759" stroke-opacity=".5" stroke-width="1.2" stroke-dasharray="5 5"/>
@@ -127,7 +127,7 @@
   <path class="linea" d="M248 495H326"/>
   <path class="linea" d="M566 500H636"/>
   <path class="linea" d="M758 452V400"/>
-  <text x="766" y="430" class="et">solo texto</text>
+  <text x="766" y="430" class="et">texto y propuestas</text>
   <path class="linea" d="M758 548V600"/>
   <path class="ml" d="M1076 298V312"/>
   <path class="ml" d="M1076 386V400"/>

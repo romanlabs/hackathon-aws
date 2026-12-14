@@ -733,3 +733,4 @@ main { max-width: 1280px; margin-inline: auto; }
 .encabezado .fila:has(> .boton.gris) { margin-top: 8px; }
 /* En escritorio el simulador va en su lugar: flotando tapaba el contenido */
 @media (min-width: 761px) { .simulador { position: static; box-shadow: none; } }
+.encabezado p { max-width: 82ch; }
