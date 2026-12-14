@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 from preb import datos
 from preb.plan import (APRENDIZAJE_MAX_DIAS, _round, ajuste_aprendido, calcular_plan, cantidad, es_nuevo,
-                       escenario_por_defecto, fecha_larga, pesos, pronosticar, razon_venta)
+                       DIAS, _dow, escenario_por_defecto, fecha_larga, pesos, pronosticar, razon_venta)
 from preb.propuestas import herramientas
 from preb.propuestas import validar as validar_propuestas
 
@@ -183,6 +183,14 @@ def _aprender(rest: str, fecha: str, llovio: bool, items: list[dict], platos: di
     return salida
 
 
+def _olvidar_dia(rest: str, fecha: str, items: list[dict], platos: dict[str, dict]) -> None:
+    """Si ese día ya había enseñado algo (se registró antes como normal), se quita del aprendizaje."""
+    for pid in {i["plato_id"] for i in items}:
+        apr = platos[pid].get("aprendizaje") or {}
+        if fecha in apr:
+            datos.guardar_aprendizaje(rest, pid, {f: r for f, r in apr.items() if f != fecha})
+
+
 def _contexto_chat(esc: dict, plan: dict, platos: list[dict], inv: list[dict]) -> dict:
     """Lo que el chat puede saber: plan del día, inventario, recetas con costo y margen, y lo aprendido."""
     ings = {i["id"]: i for i in inv}
@@ -204,9 +212,11 @@ def _contexto_chat(esc: dict, plan: dict, platos: list[dict], inv: list[dict]) -
              "ingredientes_por_porcion": [
                  f"{ings[l['ingrediente_id']]['nombre']}: {cantidad(l['cantidad'], ings[l['ingrediente_id']]['unidad'])}"
                  for l in p["receta"] if l["ingrediente_id"] in ings]}
-        a = ajuste_aprendido(p)
         if p.get("aprendizaje"):
-            r["aprendido_de_sus_ventas"] = f"{len(p['aprendizaje'])} días registrados: vende {_round((a - 1) * 100):+d}% frente al modelo"
+            a, ad = ajuste_aprendido(p), ajuste_aprendido(p, esc["fecha"])
+            r["aprendido_de_sus_ventas"] = (
+                f"{len(p['aprendizaje'])} días registrados: en general vende {_round((a - 1) * 100):+d}% frente al modelo; "
+                f"los {DIAS[_dow(esc['fecha'])]} {_round((ad - 1) * 100):+d}%")
         recetas.append(r)
     return {
         "hoy": _hoy(), "fecha_del_plan": esc["fecha"], "dia_del_plan": fecha_larga(esc["fecha"]), "escenario": esc,
@@ -321,11 +331,19 @@ def manejar(evento: dict, _contexto=None) -> dict:
             llovio = c.get("lluvia")
             if llovio is not None and not isinstance(llovio, bool):
                 raise ErrorCliente(400, "lluvia debe ser true o false")
-            guardadas = datos.guardar_ventas(rest, esc["fecha"], items)
+            raro = c.get("dia_raro")
+            if raro is not None and not (isinstance(raro, bool) or (isinstance(raro, str) and len(raro.strip()) <= 80)):
+                raise ErrorCliente(400, "dia_raro debe ser true, false o un motivo corto")
+            raro = (raro.strip() or "día raro") if isinstance(raro, str) else ("día raro" if raro else None)
+            guardadas = datos.guardar_ventas(rest, esc["fecha"], items, raro)
             # Platos nuevos: cuentan días con ventas hasta llegar a 14 (ver plan.DIAS_PARA_MODELO).
             for pid in {i["plato_id"] for i in items}:
                 if es_nuevo(platos[pid]):
                     datos.registrar_dia_venta(rest, pid, esc["fecha"])
+            if raro:
+                # Un paro, un partido o un día que cerró temprano no enseña: se guarda la venta, no el aprendizaje.
+                _olvidar_dia(rest, esc["fecha"], items, platos)
+                return respuesta(201, {"guardadas": guardadas, "aprendizaje": [], "dia_raro": raro})
             aprendido = _aprender(rest, esc["fecha"], bool(llovio), items, platos)
             return respuesta(201, {"guardadas": guardadas, "aprendizaje": aprendido})
 

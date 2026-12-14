@@ -142,6 +142,6 @@ export interface MensajeChat {
 // Cambio que propone el copiloto. El antes y el después los calcula la API; el dueño confirma.
 export type Propuesta = { texto: string; estado?: 'confirmada' | 'descartada' | 'guardando' | string } & (
   | { tipo: 'inventario'; datos: { id: string; antes: number; stock: number } }
-  | { tipo: 'ventas'; datos: { fecha: string; lluvia: boolean; items: Venta[] } }
+  | { tipo: 'ventas'; datos: { fecha: string; lluvia: boolean; dia_raro?: string | null; items: Venta[] } }
   | { tipo: 'escenario'; datos: Escenario }
 )

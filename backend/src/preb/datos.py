@@ -148,14 +148,16 @@ def predicciones(restaurante_id: str, fecha: str) -> dict[str, float]:
             if isinstance(it.get("unidades"), (int, float)) and "plato_id" in it}
 
 
-def guardar_ventas(restaurante_id: str, fecha: str, items: list[dict]) -> int:
+def guardar_ventas(restaurante_id: str, fecha: str, items: list[dict], dia_raro: str | None = None) -> int:
     # overwrite_by_pkeys: si el mismo plato viene dos veces en la tanda, gana el último (DynamoDB lo rechazaría).
+    # dia_raro queda en la venta para que un reentrenamiento futuro también pueda excluir ese día.
     with _db.Table(T_VENTAS).batch_writer(overwrite_by_pkeys=["restaurante_id", "sk"]) as w:
         for it in items:
-            w.put_item(Item={
-                "restaurante_id": restaurante_id, "sk": f"{fecha}#{it['plato_id']}",
-                "fecha": fecha, "plato_id": it["plato_id"], "unidades": int(it["unidades"]),
-            })
+            fila = {"restaurante_id": restaurante_id, "sk": f"{fecha}#{it['plato_id']}",
+                    "fecha": fecha, "plato_id": it["plato_id"], "unidades": int(it["unidades"])}
+            if dia_raro:
+                fila["dia_raro"] = dia_raro
+            w.put_item(Item=fila)
     return len(items)
 
 

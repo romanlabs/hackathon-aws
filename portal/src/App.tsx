@@ -92,9 +92,9 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
   }, [recargar])
 
   // Las ventas enseñan a PreB: cambian el ajuste de cada plato, así que se recargan y el plan se recalcula.
-  const ventas = useCallback(async (fecha: string, items: Venta[], lluvia: boolean) => {
-    const r = await guardarVentas(fecha, items, lluvia)
-    if (r.aprendizaje.length || platos.some((p) => p.venta_estimada !== undefined)) await recargar()
+  const ventas = useCallback(async (fecha: string, items: Venta[], lluvia: boolean, diaRaro: string | null = null) => {
+    const r = await guardarVentas(fecha, items, lluvia, diaRaro)
+    if (r.aprendizaje.length || diaRaro || platos.some((p) => p.venta_estimada !== undefined)) await recargar()
     return r
   }, [platos, recargar])
 
@@ -103,7 +103,7 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
     if (p.tipo === 'inventario') {
       await guardar(inventario.map((i) => (i.id === p.datos.id ? { ...i, stock: p.datos.stock } : i)))
     } else if (p.tipo === 'ventas') {
-      await ventas(p.datos.fecha, p.datos.items, p.datos.lluvia)
+      await ventas(p.datos.fecha, p.datos.items, p.datos.lluvia, p.datos.dia_raro ?? null)
     } else {
       setEscenario(p.datos)
       setVista('panel')

@@ -62,10 +62,12 @@ export async function obtenerPlatos(): Promise<Plato[]> {
 export interface ResultadoVentas {
   guardadas: number
   aprendizaje: Aprendido[]
+  dia_raro?: string
 }
 
 // lluvia: si llovió ese día. Así PreB no confunde "vendí más sopa porque llovió" con "vendo más sopa".
-export async function guardarVentas(fecha: string, items: Venta[], lluvia = false): Promise<ResultadoVentas> {
+// diaRaro: motivo de un día fuera de lo normal (paro, partido…). Las ventas se guardan, pero no enseñan.
+export async function guardarVentas(fecha: string, items: Venta[], lluvia = false, diaRaro: string | null = null): Promise<ResultadoVentas> {
   if (MODO === 'demo') {
     if (fecha > hoyColombia()) throw new Error('No se pueden registrar ventas de una fecha futura')
     for (const v of items) {
@@ -84,6 +86,11 @@ export async function guardarVentas(fecha: string, items: Venta[], lluvia = fals
       if (p.venta_estimada !== undefined && !ventasDemo.has(`${fecha}#${p.id}`)) {
         nuevo = { ...nuevo, dias_con_venta: (p.dias_con_venta ?? 0) + 1 }
       }
+      if (diaRaro) {
+        if (!p.aprendizaje || !(fecha in p.aprendizaje)) return nuevo
+        const resto = Object.fromEntries(Object.entries(p.aprendizaje).filter(([f]) => f !== fecha))
+        return { ...nuevo, aprendizaje: resto }
+      }
       const razon = razonVenta(u, pron.get(p.id) ?? 0)
       if (razon === null) return nuevo
       const todo = { ...(p.aprendizaje ?? {}), [fecha]: razon }
@@ -92,10 +99,12 @@ export async function guardarVentas(fecha: string, items: Venta[], lluvia = fals
       return { ...nuevo, aprendizaje: apr }
     })
     for (const v of items) ventasDemo.set(`${fecha}#${v.plato_id}`, v.unidades)
-    return { guardadas: items.length, aprendizaje }
+    return { guardadas: items.length, aprendizaje, dia_raro: diaRaro ?? undefined }
   }
-  const r = await llamar<Partial<ResultadoVentas>>('/sales', { method: 'POST', body: JSON.stringify({ date: fecha, items, lluvia }) })
-  return { guardadas: r.guardadas ?? items.length, aprendizaje: r.aprendizaje ?? [] }
+  const r = await llamar<Partial<ResultadoVentas>>('/sales', {
+    method: 'POST', body: JSON.stringify({ date: fecha, items, lluvia, ...(diaRaro ? { dia_raro: diaRaro } : {}) }),
+  })
+  return { guardadas: r.guardadas ?? items.length, aprendizaje: r.aprendizaje ?? [], dia_raro: r.dia_raro }
 }
 
 // Ventas ya registradas en esta sesión (solo modo demo; la API no tiene GET /sales).

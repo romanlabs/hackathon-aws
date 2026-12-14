@@ -28,15 +28,20 @@ def iguales(a, b, ruta="plan"):
         assert a == b, f"{ruta}: {a!r} != {b!r}"
 
 
+def _platos(caso):
+    """platos_extra: creados con POST /dishes (regla de los 14 días); aprendizaje: {plato_id: {fecha: razón}}."""
+    apr = caso.get("aprendizaje", {})
+    return [dict(p, aprendizaje=apr[p["id"]]) if p["id"] in apr else p for p in DEMO["platos"]] + caso.get("platos_extra", [])
+
+
 def test_plan_igual_al_del_portal():
-    for caso in CASOS:  # platos_extra: platos creados con POST /dishes (regla de los 14 días)
-        plan = calcular_plan(DEMO["platos"] + caso.get("platos_extra", []), DEMO["ingredientes"], caso["escenario"])
-        iguales(plan, caso["plan"])
+    for caso in CASOS:
+        iguales(calcular_plan(_platos(caso), DEMO["ingredientes"], caso["escenario"]), caso["plan"])
 
 
 def test_maximo_cinco_acciones():
     for caso in CASOS:
-        assert len(calcular_plan(DEMO["platos"] + caso.get("platos_extra", []), DEMO["ingredientes"], caso["escenario"])["acciones"]) <= 5
+        assert len(calcular_plan(_platos(caso), DEMO["ingredientes"], caso["escenario"])["acciones"]) <= 5
 
 
 def test_casos_borde_y_gramatica():

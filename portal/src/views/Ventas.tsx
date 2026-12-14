@@ -5,8 +5,10 @@ import type { Aprendido, Plato, Venta } from '../lib/types'
 
 interface Props {
   platos: Plato[]
-  guardar: (fecha: string, items: Venta[], lluvia: boolean) => Promise<{ aprendizaje: Aprendido[] }>
+  guardar: (fecha: string, items: Venta[], lluvia: boolean, diaRaro: string | null) => Promise<{ aprendizaje: Aprendido[]; dia_raro?: string }>
 }
+
+const MOTIVOS_RARO = ['Paro o protesta', 'Partido o evento', 'Cerré temprano', 'Corte de luz o agua', 'Otro']
 
 // Unidades vendidas por plato: se escriben como texto para dejar vacío lo que no se vendió o no se sabe.
 type Campos = Record<string, string>
@@ -21,8 +23,9 @@ export default function Ventas({ platos, guardar }: Props) {
   const [guardado, setGuardado] = useState<Campos>(() => inicial(hoy))
   const [estado, setEstado] = useState<'' | 'guardando' | 'guardado' | string>('')
   const [llovio, setLlovio] = useState(false)
+  const [raro, setRaro] = useState<string | null>(null)
   const [aprendido, setAprendido] = useState<Aprendido[]>([])
-  useEffect(() => { const c = inicial(fecha); setCampos(c); setGuardado(c); setEstado(''); setAprendido([]) }, [fecha])
+  useEffect(() => { const c = inicial(fecha); setCampos(c); setGuardado(c); setEstado(''); setAprendido([]); setRaro(null); setLlovio(false) }, [fecha])
 
   const valor = (s: string | undefined) => (s === undefined || s.trim() === '' ? null : Number(s))
   const invalidos = platos.filter((p) => {
@@ -38,7 +41,7 @@ export default function Ventas({ platos, guardar }: Props) {
   const onGuardar = async () => {
     setEstado('guardando')
     try {
-      const r = await guardar(fecha, items, llovio)
+      const r = await guardar(fecha, items, llovio, raro)
       setAprendido(r.aprendizaje)
       setGuardado(campos)
       setEstado('guardado')
@@ -59,9 +62,20 @@ export default function Ventas({ platos, guardar }: Props) {
       <section className="tarjeta">
         <div className="fila" style={{ justifyContent: 'space-between' }}>
           <h2>{fechaLarga(fecha)}</h2>
-          <button className="interruptor" role="switch" aria-checked={llovio} onClick={() => { setLlovio((v) => !v); setEstado('') }}>
-            ese día llovió<span className="pista" aria-hidden="true" />
-          </button>
+          <div className="fila" style={{ gap: 8 }}>
+            <button className="interruptor" role="switch" aria-checked={llovio} onClick={() => { setLlovio((v) => !v); setEstado('') }}>
+              ese día llovió<span className="pista" aria-hidden="true" />
+            </button>
+            <button className="interruptor" role="switch" aria-checked={raro !== null} onClick={() => { setRaro((v) => (v === null ? MOTIVOS_RARO[0] : null)); setEstado('') }}>
+              día raro<span className="pista" aria-hidden="true" />
+            </button>
+            {raro !== null && (
+              <select className="celda" aria-label="Motivo del día raro" value={raro} style={{ width: 'auto' }}
+                onChange={(e) => { setRaro(e.target.value); setEstado('') }}>
+                {MOTIVOS_RARO.map((m) => <option key={m}>{m}</option>)}
+              </select>
+            )}
+          </div>
           <label className="fila peq suave" style={{ gap: 8 }}>
             Fecha
             <input type="date" className="celda" value={fecha} max={hoy} style={{ width: 'auto', textAlign: 'left' }}
@@ -103,6 +117,9 @@ export default function Ventas({ platos, guardar }: Props) {
         </div>
       </section>
 
+      {estado === 'guardado' && !cambiado && raro !== null && (
+        <p className="pie-seccion">Guardé las ventas, pero no aprendí de este día porque lo marcaste como raro ({raro.toLowerCase()}). Así no se dañan los pronósticos.</p>
+      )}
       {estado === 'guardado' && aprendido.length > 0 && (
         <>
           <h2 className="cab-seccion">Lo que PreB aprendió</h2>
@@ -125,7 +142,7 @@ export default function Ventas({ platos, guardar }: Props) {
               })}
             </ul>
           </section>
-          <p className="pie-seccion">Cada venta corrige el pronóstico de ese plato. Un solo día raro mueve poco; varios días seguidos mueven más.</p>
+          <p className="pie-seccion">Cada venta corrige el pronóstico de ese plato, más para el mismo día de la semana y más lo reciente. Un día aislado mueve poco; si fue un día raro, márcalo y no se aprende de él.</p>
         </>
       )}
     </>
