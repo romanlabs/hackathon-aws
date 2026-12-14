@@ -1,9 +1,9 @@
 import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { RESTAURANTE } from './data/demo'
-import { MODO, crearPlato, guardarInventario, guardarVentas, obtenerInventario, obtenerPlan, obtenerPlatos, olvidarPlanes, planEnCache } from './lib/api'
+import { MODO, crearIngrediente, crearPlato, guardarInventario, guardarVentas, obtenerInventario, obtenerPlan, obtenerPlatos, olvidarPlanes, planEnCache } from './lib/api'
 import { escenarioPorDefecto, manana } from './lib/plan'
-import type { Escenario, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Propuesta, Venta } from './lib/types'
+import type { Escenario, Ingrediente, IngredienteNuevo, MensajeChat, Plan, Plato, PlatoNuevo, Propuesta, Venta } from './lib/types'
 import Panel from './views/Panel'
 import Inventario from './views/Inventario'
 import Ventas from './views/Ventas'
@@ -35,6 +35,9 @@ const VISTAS: { id: Vista; nombre: string; corto: string }[] = [
 
 export default function App({ usuario, salir }: { usuario?: string; salir?: () => void }) {
   const [vista, setVista] = useState<Vista>('panel')
+  // Barra lateral plegable (como sidebar.left en macOS); se recuerda entre visitas.
+  const [plegada, setPlegada] = useState(() => localStorage.getItem('preb-lateral') === 'plegada')
+  useEffect(() => { localStorage.setItem('preb-lateral', plegada ? 'plegada' : 'abierta') }, [plegada])
   const [platos, setPlatos] = useState<Plato[]>([])
   const [inventario, setInventario] = useState<Ingrediente[]>([])
   const [escenario, setEscenario] = useState<Escenario>(() => escenarioPorDefecto(manana()))
@@ -94,6 +97,12 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
     return creado
   }, [recargar])
 
+  const nuevoIngrediente = useCallback(async (n: IngredienteNuevo) => {
+    const creado = await crearIngrediente(n)
+    await recargar()
+    return creado
+  }, [recargar])
+
   // Las ventas enseñan a PreB: cambian el ajuste de cada plato, así que se recargan y el plan se recalcula.
   const ventas = useCallback(async (fecha: string, items: Venta[], lluvia: boolean, diaRaro: string | null = null) => {
     const r = await guardarVentas(fecha, items, lluvia, diaRaro)
@@ -115,11 +124,22 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
   }, [inventario, guardar, ventas])
 
   return (
-    <div className="app">
+    <div className={plegada ? 'app plegada' : 'app'}>
       <nav className="lateral">
-        <div className="marca"><b>PreB</b><span>copiloto de demanda</span></div>
+        <div className="marca">
+          <div className="marca-texto"><b>PreB</b><span>copiloto de demanda</span></div>
+          <button className="plegar" onClick={() => setPlegada((v) => !v)} aria-expanded={!plegada}
+            aria-label={plegada ? 'Mostrar la barra lateral' : 'Ocultar la barra lateral'} title={plegada ? 'Mostrar la barra lateral' : 'Ocultar la barra lateral'}>
+            <svg viewBox="0 0 24 24" {...t} aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+              <path d="M9 4.5v15" />
+              <path d="M5.6 8h1.4M5.6 10.8h1.4M5.6 13.6h1.4" />
+              <path d={plegada ? 'M13.5 9.5 16 12l-2.5 2.5' : 'M15.5 9.5 13 12l2.5 2.5'} />
+            </svg>
+          </button>
+        </div>
         {VISTAS.map((v) => (
-          <button key={v.id} className={vista === v.id ? 'activo' : ''} onPointerUp={() => window.scrollTo({ top: 0 })} aria-current={vista === v.id ? 'page' : undefined} onClick={() => setVista(v.id)}>
+          <button key={v.id} title={plegada ? v.nombre : undefined} className={vista === v.id ? 'activo' : ''} onPointerUp={() => window.scrollTo({ top: 0 })} aria-current={vista === v.id ? 'page' : undefined} onClick={() => setVista(v.id)}>
             <span className="glifo" aria-hidden="true">{GLIFO[v.id]}</span>
             <span className="nombre-largo">{v.nombre}</span>
             <span className="nombre-corto" aria-hidden="true">{v.corto}</span>
@@ -140,7 +160,7 @@ export default function App({ usuario, salir }: { usuario?: string; salir?: () =
         )}
         {vista === 'ventas' && <Ventas platos={platos} guardar={ventas} />}
         {vista === 'stats' && <Estadisticas platos={platos} />}
-        {vista === 'inventario' && <Inventario platos={platos} inventario={inventario} guardar={guardar} crearPlato={nuevoPlato} plan={plan} />}
+        {vista === 'inventario' && <Inventario platos={platos} inventario={inventario} guardar={guardar} crearPlato={nuevoPlato} crearIngrediente={nuevoIngrediente} plan={plan} />}
         {vista === 'chat' && !plan && !error && <p className="cargando" role="status">Preparando el plan del día…</p>}
         {vista === 'chat' && plan && (
           <Chat plan={plan} platos={platos} inventario={inventario} mensajes={mensajes} setMensajes={setMensajes} aplicar={aplicar} />

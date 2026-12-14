@@ -57,7 +57,7 @@ function VentasPorDia({ dias }: { dias: DiaEstadistica[] }) {
       <div className="leyenda" aria-hidden="true">
         <span><i className="muestra m-barra" />Vendido</span>
         <span><i className="muestra m-linea" />Pronóstico del modelo</span>
-        <span><i className="muestra m-raro" />Día raro</span>
+        <span><i className="muestra m-raro" />Día inusual</span>
       </div>
       {ancho > 0 && (
         <svg width={W} height={alto} role="img" aria-label={`Porciones vendidas y pronosticadas por día, del ${corta(dias[0].fecha)} al ${corta(dias[dias.length - 1].fecha)}`}>
@@ -90,7 +90,7 @@ function VentasPorDia({ dias }: { dias: DiaEstadistica[] }) {
           <span><i className="muestra m-barra" />Vendido <b className="num">{miles(d.porciones)}</b></span>
           <span><i className="muestra m-linea" />Pronóstico <b className="num">{miles(d.pronostico)}</b></span>
           <span className="tenue">{diff === 0 ? 'Exacto' : `${diff > 0 ? '+' : '−'}${miles(Math.abs(diff))} frente al pronóstico`} · {pesos(d.ingresos)}</span>
-          {(d.lluvia || d.dia_raro) && <span className="tenue">{[d.lluvia && 'Llovió', d.dia_raro && `Día raro: ${d.dia_raro.toLowerCase()}`].filter(Boolean).join(' · ')}</span>}
+          {(d.lluvia || d.dia_raro) && <span className="tenue">{[d.lluvia && 'Llovió', d.dia_raro && `Día inusual: ${d.dia_raro.toLowerCase()}`].filter(Boolean).join(' · ')}</span>}
         </div>
       )}
     </div>
@@ -181,7 +181,7 @@ export default function Estadisticas({ platos }: { platos: Plato[] }) {
       <div className="encabezado">
         <div>
           <h1>Estadísticas</h1>
-          <p>Todo lo que se registra en Ventas del día o llega por la API desde tu sistema de caja o facturación.</p>
+          <p>Lo que registras en Ventas del día o envía tu sistema de caja por la API.</p>
         </div>
         <div className="segmentado" role="radiogroup" aria-label="Periodo">
           {RANGOS.map((r) => (
@@ -201,23 +201,23 @@ export default function Estadisticas({ platos }: { platos: Plato[] }) {
       {datos && datos.dias.length > 0 && (
         <>
           {datos.simulado && (
-            <p className="aviso-datos">Datos simulados para la demo: {MODO === 'api' ? 'ventas generadas con los patrones del modelo' : 'modo demo sin API'}. Las ventas reales que registres aparecen aquí igual.</p>
+            <p className="aviso-datos">Incluye ventas simuladas para la demo{MODO === 'api' ? '' : ' (sin API)'}. Las que registres aparecen aquí igual.</p>
           )}
           <div className="resumen">
             <div className="metrica azul">
-              <div className="metrica-cab">Porciones vendidas<span>{dias} días</span></div>
+              <div className="metrica-cab">Porciones vendidas</div>
               <div className="metrica-valor num">{miles(datos.totales.porciones)}</div>
               <div className="delta">{miles(datos.totales.promedio_diario)} al día en promedio</div>
             </div>
             <div className="metrica verde">
-              <div className="metrica-cab">Ingresos<span>{dias} días</span></div>
+              <div className="metrica-cab">Ingresos</div>
               <div className="metrica-valor num">{pesos(datos.totales.ingresos)}<span className="unidad">COP</span></div>
               <div className="delta">{mejorPlato ? `El que más vende: ${mejorPlato.nombre.toLowerCase()}` : ''}</div>
             </div>
             <div className="metrica naranja">
-              <div className="metrica-cab">Acierto del pronóstico<span>{datos.precision?.dias ?? 0} días</span></div>
+              <div className="metrica-cab">Acierto del pronóstico</div>
               <div className="metrica-valor num">{datos.precision ? `${datos.precision.acierto_pct}%` : '—'}</div>
-              <div className="delta">Modelo sin ajustes; los días raros no cuentan</div>
+              <div className="delta">{datos.precision ? `En ${datos.precision.dias} días; no cuentan los inusuales` : 'Aún no hay días para medirlo'}</div>
             </div>
           </div>
 
@@ -239,18 +239,18 @@ export default function Estadisticas({ platos }: { platos: Plato[] }) {
               </table>
             </details>
           </section>
-          <p className="pie-seccion">El pronóstico es el del modelo sin lo que PreB aprendió de tus ventas, para medirlo con honestidad.</p>
+          <p className="pie-seccion">La línea es el pronóstico del modelo antes de aprender de tus ventas, para medir su acierto sin trampa.</p>
 
           <div className="dos-columnas">
             <div>
               <h2 className="cab-seccion">Tus días de la semana</h2>
               <section className="tarjeta"><PorDiaSemana semana={datos.semana} /></section>
-              <p className="pie-seccion">Promedio de porciones por día, sin días raros. Así ves cuáles son tus días buenos y malos.</p>
+              <p className="pie-seccion">Promedio de porciones de cada día, sin contar los días inusuales.</p>
             </div>
             <div>
               <h2 className="cab-seccion">Platos más vendidos</h2>
               <section className="tarjeta"><PlatosTop platos={datos.platos} /></section>
-              <p className="pie-seccion">Porciones del periodo; debajo de cada plato, lo que dejó en ingresos.</p>
+              <p className="pie-seccion">Porciones del periodo; debajo, los ingresos de cada plato.</p>
             </div>
           </div>
         </>

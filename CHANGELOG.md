@@ -10,6 +10,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - `POST /v1/dishes` y botón "Nuevo plato" en Inventario y recetas: nombre, categoría, precio, venta diaria estimada e ingredientes por porción, incluso ingredientes nuevos que se crean en el inventario en la misma operación.
 - Un plato nuevo pronostica con su venta estimada (con los factores de día, lluvia, festivo y quincena promedio de su categoría) hasta tener 14 días de ventas.
 - PreB aprende con el uso: cada venta registrada se compara con el pronóstico de ese día y ajusta el pronóstico futuro del plato (motivo "según tus ventas"). `POST /v1/sales` acepta `lluvia` y devuelve `aprendizaje`; la pestaña Ventas muestra lo que aprendió.
+- Agregar ingredientes sueltos (`POST /v1/inventory` y botón Nuevo ingrediente) y editar su costo.
+- Barra lateral plegable, "día raro" explicado como "Pasó algo fuera de lo normal" y pasada de diseño (sin etiquetas repetidas, ejemplos de la API en pestañas).
 - Página Estadísticas y `GET /v1/stats`: vendido vs. pronosticado por día, promedio por día de la semana, platos más vendidos y acierto del pronóstico (7, 30 o 90 días). Lo que un sistema de caja envíe a `POST /v1/sales` se ve ahí.
 - El aprendizaje distingue el día de la semana (los sábados con los sábados), da más peso a lo reciente (8 semanas) y permite marcar un "día raro" que no enseña.
 - El chat propone cambios que el dueño confirma (inventario, ventas y escenario) con herramientas de Bedrock; ve recetas, costo y ganancia por porción y lo aprendido; y no deja pasar números inventados.

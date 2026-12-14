@@ -37,6 +37,7 @@ Se aceptan como verdadero `1`, `true`, `si`, `sí` y `yes`; cualquier otro valor
 | `PUT /inventory` | Actualiza existencias. Cuerpo: `{items: [{id, stock, vence_en_dias}]}` | `200 {actualizados}` |
 | `GET /dishes` | Platos con recetas y efectos | `200 {dishes[]}` |
 | `POST /dishes` | Crea un plato. Cuerpo: `{nombre, categoria?, precio, venta_estimada, receta: [{ingrediente_id, cantidad} \| {nuevo: {nombre, unidad, costo, compra_minima?, stock?, vence_en_dias?}, cantidad}]}` | `201 {dish, ingredientes_nuevos[]}` |
+| `POST /inventory` | Agrega un ingrediente. Cuerpo: `{nombre, unidad: g\|ml\|und, costo, stock?, compra_minima?, vence_en_dias?}`; `costo` es por kg, litro o unidad | `201 {ingredient}` |
 | `GET /stats?days=30` | Estadísticas de los últimos 7 a 90 días: totales, vendido vs. pronosticado por día, platos más vendidos, promedio por día de la semana y acierto del pronóstico | `200 {totales, precision, dias, platos, semana, simulado}` |
 | `POST /sales` | Guarda las ventas de un día y aprende de ellas. Cuerpo: `{date, items: [{plato_id, unidades}], lluvia?, dia_raro?}` | `201 {guardadas, aprendizaje}` |
 
@@ -54,6 +55,7 @@ Reglas de validación:
 
 **Conectar un sistema de caja o facturación.** Basta con que al cierre del día envíe lo vendido a `POST /sales` (`{date, items: [{plato_id, unidades}]}`). PreB aprende de esas ventas y `GET /stats` las resume, que es lo que muestra la página Estadísticas del portal. En `GET /stats`, `pronostico` de cada día es el del modelo sin el ajuste aprendido (con la lluvia registrada ese día), para medirlo con honestidad; `precision.acierto_pct` es `100 × (1 − Σ|vendido − pronóstico| / Σ pronóstico)` sin los días raros, y `simulado` es `true` si alguna venta del periodo es de los datos de la demo.
 
+- `PUT /inventory` acepta también `costo` en cada item para actualizar el precio del proveedor.
 - `POST /chat`: `message` obligatorio; el historial usa `{rol: "usuario" | "copiloto", texto}` y se toman los últimos mensajes.
 
 **El chat propone, no guarda.** Bedrock ve el plan, el inventario, las recetas con costo y ganancia por porción, y lo aprendido de las ventas. Si el dueño cuenta algo que pasó ("llegaron 5 kg de pollo", "hoy vendí 30 bandejas, llovió") o pregunta "¿y si llueve?", Bedrock elige una herramienta (`ajustar_inventario`, `registrar_ventas` o `ver_escenario`) y la API devuelve `propuestas: [{tipo, texto, datos}]` con el antes y el después calculados por el código (`Pollo: 9 kg → 14 kg`). Nada se guarda hasta que el cliente las confirma con `PUT /inventory` o `POST /sales`, que validan otra vez. Reglas: una pregunta nunca produce cambios de datos, se descartan ingredientes o platos que no existen, unidades que no cuadran (kg de algo que se cuenta por unidad), inventarios negativos y fechas futuras, y hay máximo 3 propuestas. Cada número de `answer` debe estar en el contexto (también en kg o L); si Bedrock inventa uno se reintenta una vez y, si insiste, se quita esa frase.

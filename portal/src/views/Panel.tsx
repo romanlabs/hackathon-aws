@@ -62,7 +62,12 @@ export default function Panel({ plan, anterior, platos, inventario, escenario, s
           <p>{RESTAURANTE.nombre} · {RESTAURANTE.ciudad}. Qué comprar, cuánto preparar y qué promocionar.</p>
         </div>
         <div className="fila no-imprimir">
-          <button className="boton secundario" onClick={() => window.print()}>Imprimir lista de compras</button>
+          <button className="boton gris" onClick={() => window.print()}>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M7 8.5V4h10v4.5" /><rect x="3.5" y="8.5" width="17" height="8" rx="2.5" /><path d="M7 14h10v6H7z" />
+            </svg>
+            Imprimir lista de compras
+          </button>
         </div>
       </div>
 
@@ -84,17 +89,17 @@ export default function Panel({ plan, anterior, platos, inventario, escenario, s
 
       <div className="resumen no-imprimir">
         <div className="metrica naranja">
-          <div className="metrica-cab">{GLIFO.porciones}Porciones<span>mañana</span></div>
+          <div className="metrica-cab">{GLIFO.porciones}Porciones</div>
           <div className="metrica-valor num">{plan.totales.porciones}<span className="unidad">porciones</span></div>
           <Delta ahora={plan.totales.porciones} antes={anterior?.totales.porciones} formato={(n) => `${n} ${n === 1 ? 'porción' : 'porciones'}`} />
         </div>
         <div className="metrica verde">
-          <div className="metrica-cab">{GLIFO.ventas}Ventas esperadas<span>mañana</span></div>
+          <div className="metrica-cab">{GLIFO.ventas}Ventas esperadas</div>
           <div className="metrica-valor num">{pesos(plan.totales.ingresos)}<span className="unidad">COP</span></div>
           <Delta ahora={plan.totales.ingresos} antes={anterior?.totales.ingresos} formato={pesos} />
         </div>
         <div className="metrica azul">
-          <div className="metrica-cab">{GLIFO.compras}Compras<span>hoy</span></div>
+          <div className="metrica-cab">{GLIFO.compras}Compras<span>para hoy</span></div>
           <div className="metrica-valor num">{pesos(plan.totales.costo_compras)}<span className="unidad">COP</span></div>
           <Delta ahora={plan.totales.costo_compras} antes={anterior?.totales.costo_compras} formato={pesos} />
         </div>
@@ -193,7 +198,7 @@ export default function Panel({ plan, anterior, platos, inventario, escenario, s
                     {d !== 0 && <span className={d > 0 ? 'delta-sube' : 'delta-baja'}>{d > 0 ? `+${d}` : d}</span>}
                   </td>
                   <td className="der num suave">{p.minimo}–{p.maximo}</td>
-                  <td className="motivos mov-no">{p.motivos.join(' · ') || 'día normal'}</td>
+                  <td className="motivos mov-no">{p.motivos.filter((m) => m !== 'modelo SageMaker').join(' · ') || '—'}</td>
                 </tr>
               )
             })}

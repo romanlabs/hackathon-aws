@@ -130,12 +130,28 @@ def inventario(restaurante_id: str) -> list[dict]:
 def actualizar_inventario(restaurante_id: str, cambios: list[dict]) -> None:
     t = _db.Table(T_INVENTARIO)
     for c in cambios:
+        valores = {":s": a_dynamo(c["stock"]), ":v": int(c["vence_en_dias"])}
+        expr = "SET stock = :s, vence_en_dias = :v"
+        if "costo" in c:  # el precio del proveedor cambia: se puede actualizar
+            valores[":c"] = a_dynamo(c["costo"])
+            expr += ", costo = :c"
         t.update_item(
             Key={"restaurante_id": restaurante_id, "ingrediente_id": c["id"]},
-            UpdateExpression="SET stock = :s, vence_en_dias = :v",
+            UpdateExpression=expr,
             ConditionExpression="attribute_exists(ingrediente_id)",
-            ExpressionAttributeValues={":s": a_dynamo(c["stock"]), ":v": int(c["vence_en_dias"])},
+            ExpressionAttributeValues=valores,
         )
+
+
+def crear_ingrediente(restaurante_id: str, ing: dict) -> None:
+    t = _db.Table(T_INVENTARIO)
+    try:
+        t.put_item(
+            Item=a_dynamo({**{k: v for k, v in ing.items() if k != "id"}, "restaurante_id": restaurante_id, "ingrediente_id": ing["id"]}),
+            ConditionExpression="attribute_not_exists(ingrediente_id)",
+        )
+    except t.meta.client.exceptions.ConditionalCheckFailedException:
+        raise YaExiste() from None
 
 
 def predicciones(restaurante_id: str, fecha: str) -> dict[str, float]:

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { DIAS_PARA_MODELO, cantidad, esNuevo, pesos } from '../lib/plan'
-import type { Ingrediente, Plan, Plato, PlatoNuevo } from '../lib/types'
+import type { Ingrediente, IngredienteNuevo, Plan, Plato, PlatoNuevo } from '../lib/types'
+import NuevoIngrediente from './NuevoIngrediente'
 import NuevoPlato from './NuevoPlato'
 
 interface Props {
@@ -9,17 +10,19 @@ interface Props {
   plan: Plan | null
   guardar: (items: Ingrediente[]) => Promise<void>
   crearPlato: (p: PlatoNuevo) => Promise<Plato>
+  crearIngrediente: (n: IngredienteNuevo) => Promise<Ingrediente>
 }
 
 // En la tabla el stock se edita en kg, L o unidades; internamente se guarda en g, ml o und.
 const factor = (u: Ingrediente['unidad']) => (u === 'und' ? 1 : 1000)
 const nombreUnidad = (u: Ingrediente['unidad']) => (u === 'g' ? 'kg' : u === 'ml' ? 'L' : 'und')
 
-export default function Inventario({ platos, inventario, plan, guardar, crearPlato }: Props) {
+export default function Inventario({ platos, inventario, plan, guardar, crearPlato, crearIngrediente }: Props) {
   const [items, setItems] = useState<Ingrediente[]>(inventario)
   const [estado, setEstado] = useState<'' | 'guardando' | 'guardado' | string>('')
   const [abierto, setAbierto] = useState<string | null>(null)
   const [formulario, setFormulario] = useState(false)
+  const [formIngrediente, setFormIngrediente] = useState(false)
   // Si el inventario cambia por fuera (por ejemplo, un plato nuevo trae ingredientes nuevos),
   // se conservan las ediciones que aún no se guardaron.
   const previo = useRef(inventario)
@@ -28,7 +31,7 @@ export default function Inventario({ platos, inventario, plan, guardar, crearPla
       const viejo = previo.current.find((v) => v.id === i.id)
       const editado = xs.find((x) => x.id === i.id)
       return viejo && editado && JSON.stringify(viejo) !== JSON.stringify(editado)
-        ? { ...i, stock: editado.stock, vence_en_dias: editado.vence_en_dias } : i
+        ? { ...i, stock: editado.stock, vence_en_dias: editado.vence_en_dias, costo: editado.costo } : i
     }))
     previo.current = inventario
   }, [inventario])
@@ -38,7 +41,7 @@ export default function Inventario({ platos, inventario, plan, guardar, crearPla
   const sobraPorId = useMemo(() => new Map((plan?.sobrantes ?? []).map((s) => [s.ingrediente_id, s])), [plan])
   const cambiado = JSON.stringify(items) !== JSON.stringify(inventario)
 
-  const editar = (id: string, campo: 'stock' | 'vence_en_dias', valor: string) => {
+  const editar = (id: string, campo: 'stock' | 'vence_en_dias' | 'costo', valor: string) => {
     const n = Number(valor.replace(',', '.'))
     if (valor.trim() === '' || Number.isNaN(n) || n < 0) return
     setItems((xs) => xs.map((x) => (x.id === id
@@ -61,19 +64,23 @@ export default function Inventario({ platos, inventario, plan, guardar, crearPla
       <div className="encabezado">
         <div>
           <h1>Inventario y recetas</h1>
-          <p>Actualiza lo que tienes al cerrar el día. El plan de mañana se recalcula al guardar.</p>
+          <p>Actualiza lo que tienes y lo que te cuesta cada cosa. El plan de mañana se recalcula al guardar.</p>
         </div>
       </div>
 
       <div className="rejilla dos">
         <section className="tarjeta">
-          <h2>Ingredientes</h2>
+          <div className="fila" style={{ justifyContent: 'space-between' }}>
+            <h2>Ingredientes</h2>
+            {!formIngrediente && <button className="boton secundario" onClick={() => setFormIngrediente(true)}>Nuevo ingrediente</button>}
+          </div>
+          {formIngrediente && <NuevoIngrediente crear={crearIngrediente} cerrar={() => setFormIngrediente(false)} />}
           {items.length === 0 ? (
             <div className="vacio"><b>Tu inventario está vacío</b>Agrega ingredientes para que PreB calcule qué comprar.</div>
           ) : (
           <table className="mt apilada">
             <thead>
-              <tr><th>Ingrediente</th><th className="der">Tienes</th><th className="der">Vence en (días)</th><th>Mañana</th></tr>
+              <tr><th>Ingrediente</th><th className="der">Tienes</th><th className="der">Costo ($)</th><th className="der">Dura (días)</th><th>Mañana</th></tr>
             </thead>
             <tbody>
               {items.map((i) => {
@@ -81,10 +88,10 @@ export default function Inventario({ platos, inventario, plan, guardar, crearPla
                 const s = sobraPorId.get(i.id)
                 return (
                   <tr key={i.id}>
-                    <td>{i.nombre}<div className="motivos">{pesos(i.costo)} por {nombreUnidad(i.unidad) === 'und' ? 'unidad' : nombreUnidad(i.unidad)}</div></td>
+                    <td>{i.nombre}</td>
                     <td className="der" data-label="Tienes">
                       <span className="fila" style={{ gap: 8, flexWrap: 'nowrap' }}>
-                      <input className="celda num" inputMode="decimal" aria-label={`Stock de ${i.nombre}`}
+                      <input className="celda num" inputMode="decimal" aria-label={`Stock de ${i.nombre}`} style={{ width: 64 }}
                         key={`${i.id}-${i.stock}`}
                         defaultValue={String(+(i.stock / factor(i.unidad)).toFixed(2)).replace('.', ',')}
                         onBlur={(e) => editar(i.id, 'stock', e.target.value)}
@@ -92,10 +99,20 @@ export default function Inventario({ platos, inventario, plan, guardar, crearPla
                       <span className="peq suave">{nombreUnidad(i.unidad)}</span>
                       </span>
                     </td>
-                    <td className="der" data-label="Vence en (días)">
+                    <td className="der" data-label="Costo">
+                      <span className="fila" style={{ gap: 8, flexWrap: 'nowrap' }}>
+                      <input className="celda num" inputMode="numeric" aria-label={`Costo de ${i.nombre} por ${nombreUnidad(i.unidad) === 'und' ? 'unidad' : nombreUnidad(i.unidad)}`}
+                        key={`${i.id}-c${i.costo}`} title={pesos(i.costo)}
+                        defaultValue={i.costo} style={{ width: 76 }}
+                        onBlur={(e) => editar(i.id, 'costo', e.target.value.replace(/[.$\s]/g, ''))}
+                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+                      <span className="peq suave">/{nombreUnidad(i.unidad)}</span>
+                      </span>
+                    </td>
+                    <td className="der" data-label="Dura (días)">
                       <input className="celda num" inputMode="numeric" aria-label={`Días de vida de ${i.nombre}`}
                         key={`${i.id}-v${i.vence_en_dias}`}
-                        defaultValue={i.vence_en_dias} style={{ width: 64 }}
+                        defaultValue={i.vence_en_dias} style={{ width: 52 }}
                         onBlur={(e) => editar(i.id, 'vence_en_dias', e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
                     </td>

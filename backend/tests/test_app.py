@@ -49,6 +49,9 @@ def _crear(_r, plato, nuevos):
 
 
 datos.crear_plato = _crear
+ingredientes_creados, inventario_guardado = [], []
+datos.crear_ingrediente = lambda _r, ing: ingredientes_creados.append(ing)
+datos.actualizar_inventario = lambda _r, items: inventario_guardado.extend(items)
 datos.registrar_dia_venta = lambda _r, pid, f: dias_registrados.append((pid, f))
 aprendizajes = {}
 datos.guardar_aprendizaje = lambda _r, pid, a: aprendizajes.__setitem__(pid, a)
@@ -97,6 +100,20 @@ def test_si_bedrock_inventa_un_numero_queda_la_plantilla():
 def test_inventario_valida_entrada():
     assert llamar("PUT", "/inventory", cuerpo={"items": [{"id": "pollo", "stock": -1, "vence_en_dias": 1}]})[0] == 400
     assert llamar("PUT", "/inventory", cuerpo={})[0] == 400
+
+
+def test_crear_ingrediente_y_cambiar_costo():
+    estado, r, _ = llamar("POST", "/inventory", cuerpo={"nombre": "Aguacate Hass", "unidad": "und", "costo": 2500, "stock": 12})
+    assert estado == 201, r
+    assert r["ingredient"]["id"] == "aguacate-hass" and r["ingredient"]["stock"] == 12 and ingredientes_creados[-1]["costo"] == 2500
+    assert llamar("POST", "/inventory", cuerpo={"nombre": "Pollo", "unidad": "g", "costo": 1})[0] == 409  # ya existe
+    assert llamar("POST", "/inventory", cuerpo={"nombre": "Ñame", "unidad": "kg", "costo": 1})[0] == 400
+    assert llamar("POST", "/inventory", cuerpo={"nombre": "Ñame", "unidad": "g", "costo": -5})[0] == 400
+    assert llamar("POST", "/inventory", cuerpo={"unidad": "g", "costo": 5})[0] == 400
+    # El costo es opcional en PUT; si viene, se valida y se guarda.
+    assert llamar("PUT", "/inventory", cuerpo={"items": [{"id": "pollo", "stock": 1000, "vence_en_dias": 2, "costo": 16000}]})[0] == 200
+    assert inventario_guardado[-1]["costo"] == 16000
+    assert llamar("PUT", "/inventory", cuerpo={"items": [{"id": "pollo", "stock": 1000, "vence_en_dias": 2, "costo": "caro"}]})[0] == 400
 
 
 def test_ventas():

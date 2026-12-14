@@ -101,6 +101,25 @@ def efectos_promedio(platos: list[dict], categoria: str) -> dict:
     return {k: _round(sum(p["efectos"][k] for p in grupo) / len(grupo) * 100) / 100 for k in EFECTOS}
 
 
+def _ingrediente_nuevo(n: dict, inv_ids: set) -> dict:
+    """Valida un ingrediente nuevo. costo es por kg, litro o unidad; stock y compra_minima en g, ml o und."""
+    nom = _texto(n.get("nombre"), "nombre del ingrediente nuevo")
+    ing_id = _slug(nom)
+    if not ing_id:
+        raise ErrorCliente(400, "El ingrediente nuevo necesita letras o números en el nombre")
+    if ing_id in inv_ids:
+        raise ErrorCliente(409, f"El ingrediente {ing_id} ya existe: elígelo de la lista")
+    if n.get("unidad") not in UNIDADES:
+        raise ErrorCliente(400, "unidad del ingrediente nuevo debe ser g, ml o und")
+    return {
+        "id": ing_id, "nombre": nom, "unidad": n["unidad"],
+        "costo": _cifra(n.get("costo"), "costo del ingrediente", 10_000_000),
+        "compra_minima": _cifra(n.get("compra_minima", 1), "compra_minima", 1_000_000, positivo=True),
+        "stock": _cifra(n.get("stock", 0), "stock del ingrediente", 10_000_000),
+        "vence_en_dias": int(_cifra(n.get("vence_en_dias", 99), "vence_en_dias", 3650)),
+    }
+
+
 def _nuevo_plato(c: dict, platos: list[dict], inventario: list[dict]) -> tuple[dict, list[dict]]:
     """Valida el cuerpo de POST /dishes. Devuelve (plato, ingredientes nuevos)."""
     nombre = _texto(c.get("nombre"), "nombre")
@@ -125,23 +144,9 @@ def _nuevo_plato(c: dict, platos: list[dict], inventario: list[dict]) -> tuple[d
             raise ErrorCliente(400, "Cada línea de receta es {ingrediente_id, cantidad} o {nuevo: {...}, cantidad}")
         cant = _cifra(linea.get("cantidad"), "cantidad por porción", 100_000, positivo=True)
         if isinstance(linea.get("nuevo"), dict):
-            n = linea["nuevo"]
-            nom = _texto(n.get("nombre"), "nombre del ingrediente nuevo")
-            ing_id = _slug(nom)
-            if not ing_id:
-                raise ErrorCliente(400, "El ingrediente nuevo necesita letras o números en el nombre")
-            if ing_id in inv_ids:
-                raise ErrorCliente(409, f"El ingrediente {ing_id} ya existe: elígelo de la lista")
-            if n.get("unidad") not in UNIDADES:
-                raise ErrorCliente(400, "unidad del ingrediente nuevo debe ser g, ml o und")
-            vence = n.get("vence_en_dias", 99)
-            nuevos.append({
-                "id": ing_id, "nombre": nom, "unidad": n["unidad"],
-                "costo": _cifra(n.get("costo"), "costo del ingrediente", 10_000_000),
-                "compra_minima": _cifra(n.get("compra_minima", 1), "compra_minima", 1_000_000, positivo=True),
-                "stock": _cifra(n.get("stock", 0), "stock del ingrediente", 10_000_000),
-                "vence_en_dias": int(_cifra(vence, "vence_en_dias", 3650)),
-            })
+            ing = _ingrediente_nuevo(linea["nuevo"], inv_ids)
+            ing_id = ing["id"]
+            nuevos.append(ing)
             inv_ids.add(ing_id)
         elif isinstance(linea.get("ingrediente_id"), str) and linea["ingrediente_id"] in inv_ids:
             ing_id = linea["ingrediente_id"]
@@ -372,11 +377,22 @@ def manejar(evento: dict, _contexto=None) -> dict:
                 if not (isinstance(it, dict) and isinstance(it.get("id"), str) and it["id"]
                         and _numero(it.get("stock")) and _numero(it.get("vence_en_dias"))):
                     raise ErrorCliente(400, "Cada item necesita id, stock >= 0 y vence_en_dias >= 0")
+                if "costo" in it:
+                    it["costo"] = _cifra(it["costo"], "costo del ingrediente", 10_000_000)
             try:
                 datos.actualizar_inventario(rest, items)
             except datos._db.meta.client.exceptions.ConditionalCheckFailedException:
                 raise ErrorCliente(404, "Algún ingrediente no existe en el inventario") from None
             return respuesta(200, {"actualizados": len(items)})
+
+        if recurso == "/inventory" and metodo == "POST":
+            inv = datos.inventario(rest)
+            ing = _ingrediente_nuevo(_cuerpo(evento), {i["id"] for i in inv})
+            try:
+                datos.crear_ingrediente(rest, ing)
+            except datos.YaExiste:
+                raise ErrorCliente(409, f"El ingrediente {ing['id']} ya existe") from None
+            return respuesta(201, {"ingredient": ing})
 
         if recurso == "/sales" and metodo == "POST":
             c = _cuerpo(evento)

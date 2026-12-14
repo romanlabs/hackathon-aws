@@ -144,6 +144,7 @@ Resources:
         Chat: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /chat, Method: POST } }
         InventoryGet: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /inventory, Method: GET } }
         InventoryPut: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /inventory, Method: PUT } }
+        InventoryPost: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /inventory, Method: POST } }
         Dishes: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /dishes, Method: GET } }
         DishesPost: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /dishes, Method: POST } }
         Stats: { Type: Api, Properties: { RestApiId: !Ref Api, Path: /stats, Method: GET } }

@@ -55,32 +55,37 @@ export default function Ventas({ platos, guardar }: Props) {
       <div className="encabezado">
         <div>
           <h1>Ventas del día</h1>
-          <p>Anota cuántas porciones vendiste de cada plato al cerrar. Con estas ventas PreB aprende tu restaurante.</p>
+          <p>Al cerrar, anota cuántas porciones vendiste de cada plato. Con eso PreB aprende cómo se vende en tu restaurante.</p>
         </div>
       </div>
 
       <section className="tarjeta">
         <div className="fila" style={{ justifyContent: 'space-between' }}>
           <h2>{fechaLarga(fecha)}</h2>
+          <input type="date" className="celda" aria-label="Cambiar el día" value={fecha} max={hoy} style={{ width: 'auto', textAlign: 'left' }}
+            onChange={(e) => e.target.value && setFecha(e.target.value)} />
+        </div>
+
+        <div className="como-fue" role="group" aria-label="Cómo fue el día">
           <div className="fila" style={{ gap: 8 }}>
             <button className="interruptor" role="switch" aria-checked={llovio} onClick={() => { setLlovio((v) => !v); setEstado('') }}>
-              ese día llovió<span className="pista" aria-hidden="true" />
+              Llovió<span className="pista" aria-hidden="true" />
             </button>
             <button className="interruptor" role="switch" aria-checked={raro !== null} onClick={() => { setRaro((v) => (v === null ? MOTIVOS_RARO[0] : null)); setEstado('') }}>
-              día raro<span className="pista" aria-hidden="true" />
+              Pasó algo fuera de lo normal<span className="pista" aria-hidden="true" />
             </button>
             {raro !== null && (
-              <select className="celda" aria-label="Motivo del día raro" value={raro} style={{ width: 'auto' }}
+              <select className="celda" aria-label="Qué pasó" value={raro} style={{ width: 'auto' }}
                 onChange={(e) => { setRaro(e.target.value); setEstado('') }}>
                 {MOTIVOS_RARO.map((m) => <option key={m}>{m}</option>)}
               </select>
             )}
           </div>
-          <label className="fila peq suave" style={{ gap: 8 }}>
-            Fecha
-            <input type="date" className="celda" value={fecha} max={hoy} style={{ width: 'auto', textAlign: 'left' }}
-              onChange={(e) => e.target.value && setFecha(e.target.value)} />
-          </label>
+          <p className="peq suave">
+            {raro !== null
+              ? 'PreB guardará estas ventas, pero no aprenderá de ellas: algo así no se repite cada semana y dañaría el pronóstico.'
+              : 'Si llovió, PreB lo tiene en cuenta al aprender. Marca lo fuera de lo normal (un paro, un partido, un corte de luz) para que no lo tome como costumbre.'}
+          </p>
         </div>
         {platos.length === 0 ? (
           <div className="vacio"><b>Aún no hay platos</b>Crea tus platos en Inventario y recetas para registrar sus ventas.</div>
@@ -118,7 +123,7 @@ export default function Ventas({ platos, guardar }: Props) {
       </section>
 
       {estado === 'guardado' && !cambiado && raro !== null && (
-        <p className="pie-seccion">Guardé las ventas, pero no aprendí de este día porque lo marcaste como raro ({raro.toLowerCase()}). Así no se dañan los pronósticos.</p>
+        <p className="pie-seccion">Ventas guardadas. PreB no aprendió de este día porque pasó algo fuera de lo normal ({raro.toLowerCase()}).</p>
       )}
       {estado === 'guardado' && aprendido.length > 0 && (
         <>
@@ -142,7 +147,7 @@ export default function Ventas({ platos, guardar }: Props) {
               })}
             </ul>
           </section>
-          <p className="pie-seccion">Cada venta corrige el pronóstico de ese plato, más para el mismo día de la semana y más lo reciente. Un día aislado mueve poco; si fue un día raro, márcalo y no se aprende de él.</p>
+          <p className="pie-seccion">Cada venta corrige el pronóstico de ese plato, más para el mismo día de la semana y más lo reciente. Un solo día mueve poco el pronóstico.</p>
         </>
       )}
     </>

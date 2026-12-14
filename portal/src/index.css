@@ -691,3 +691,45 @@ input.celda:focus-visible { outline: none; box-shadow: 0 0 0 3.5px color-mix(in 
   .segmentado { width: 100%; margin-top: 8px; }
   .encabezado:has(.segmentado) { flex-wrap: wrap; }
 }
+
+/* ---------- Barra lateral plegable (sidebar.left de macOS) ---------- */
+.marca { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.marca-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.marca-texto b { font-size: 1.625rem; letter-spacing: -0.045em; font-weight: 700; line-height: 1.1; }
+.marca-texto span { font-size: 0.8125rem; color: var(--tenue); white-space: nowrap; }
+.lateral button.plegar { flex: none; width: 32px; min-height: 32px; height: 32px; padding: 6px; justify-content: center; color: var(--suave); border-radius: 8px; margin-top: 2px; }
+.lateral button.plegar svg { width: 20px; height: 20px; }
+.lateral button.plegar:hover { color: var(--tinta); }
+/* Hover más suave que la selección: que nunca parezcan dos ítems activos */
+.lateral button:not(.activo):hover { background: rgba(120, 120, 128, 0.1); }
+.app { transition: grid-template-columns 0.25s ease; }
+@media (min-width: 761px) {
+  .app.plegada { grid-template-columns: 76px minmax(0, 1fr); }
+  .plegada .lateral { padding-left: 10px; padding-right: 10px; }
+  .plegada .marca { justify-content: center; padding: 0 0 22px; }
+  .plegada .marca-texto, .plegada .nombre-largo, .plegada .lateral .pie { display: none; }
+  .plegada .lateral button { justify-content: center; padding: 6px 0; }
+  .plegada .lateral button .glifo { width: 20px; height: 20px; }
+}
+@media (max-width: 760px) { .lateral button.plegar { display: none; } }
+@media (prefers-reduced-motion: reduce) { .app { transition: none; } }
+
+/* El simulador fijo pasa por encima del contenido: más opaco para que se lea */
+.simulador { background: rgba(255, 255, 255, 0.86); }
+@media (prefers-color-scheme: dark) { .simulador { background: rgba(38, 38, 42, 0.88); } }
+.como-fue { margin-top: 12px; padding: 12px 0 4px; border-top: 0.5px solid var(--linea); display: flex; flex-direction: column; gap: 8px; }
+.como-fue p { margin: 0; max-width: 62ch; }
+code.ruta { white-space: nowrap; }
+.seccion-ejemplos .segmentado button { padding: 3px 12px; }
+@media (max-width: 760px) { .seccion-ejemplos .segmentado { overflow-x: auto; width: 100%; } }
+
+/* Contenido centrado: con la barra plegada ocupa el espacio sin quedar pegado a un lado */
+main { max-width: 1280px; margin-inline: auto; }
+/* Botón neutro de barra de herramientas, alineado con la línea del título */
+.boton.gris { background: var(--relleno); color: var(--tinta); font-weight: 500; }
+.boton.gris:hover { background: var(--relleno-fuerte); }
+.boton.gris svg { color: var(--azul); flex: none; }
+.encabezado:has(.boton.gris) { align-items: flex-start; }
+.encabezado .fila:has(> .boton.gris) { margin-top: 8px; }
+/* En escritorio el simulador va en su lugar: flotando tapaba el contenido */
+@media (min-width: 761px) { .simulador { position: static; box-shadow: none; } }

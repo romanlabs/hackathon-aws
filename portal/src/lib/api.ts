@@ -6,7 +6,7 @@ import {
   hoyColombia, pesos, porciones, pronosticar, razonVenta, slug,
 } from './plan'
 import { estadisticasDemo } from './estadisticas'
-import type { Aprendido, Escenario, Estadisticas, Ingrediente, MensajeChat, Plan, Plato, PlatoNuevo, Propuesta, Venta } from './types'
+import type { Aprendido, Escenario, Estadisticas, Ingrediente, IngredienteNuevo, MensajeChat, Plan, Plato, PlatoNuevo, Propuesta, Venta } from './types'
 
 const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
 const CLAVE = import.meta.env.VITE_API_KEY as string | undefined
@@ -151,6 +151,17 @@ export async function obtenerInventario(): Promise<Ingrediente[]> {
   return (await llamar<{ inventory: Ingrediente[] }>('/inventory')).inventory
 }
 
+// Un ingrediente suelto, sin plato: mismas reglas que POST /inventory.
+export async function crearIngrediente(n: IngredienteNuevo): Promise<Ingrediente> {
+  if (MODO === 'api') return (await llamar<{ ingredient: Ingrediente }>('/inventory', { method: 'POST', body: JSON.stringify(n) })).ingredient
+  const id = slug(n.nombre)
+  if (!id) throw new Error('El nombre necesita letras o números')
+  if (inventarioDemo.some((i) => i.id === id)) throw new Error(`El ingrediente ${id} ya existe`)
+  const ing: Ingrediente = { id, ...n, nombre: n.nombre.trim() }
+  inventarioDemo = [...inventarioDemo, ing]
+  return ing
+}
+
 export async function guardarInventario(items: Ingrediente[]): Promise<void> {
   if (MODO === 'demo') {
     inventarioDemo = items.map((i) => ({ ...i }))
@@ -160,7 +171,7 @@ export async function guardarInventario(items: Ingrediente[]): Promise<void> {
   await llamar('/inventory', {
     method: 'PUT',
     body: JSON.stringify({
-      items: items.map(({ id, stock, vence_en_dias }) => ({ id, stock: limpio(stock), vence_en_dias: limpio(vence_en_dias) })),
+      items: items.map(({ id, stock, vence_en_dias, costo }) => ({ id, stock: limpio(stock), vence_en_dias: limpio(vence_en_dias), costo: limpio(costo) })),
     }),
   })
 }

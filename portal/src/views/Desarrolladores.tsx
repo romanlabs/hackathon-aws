@@ -3,10 +3,11 @@ import { API_KEY, API_URL, MODO } from '../lib/api'
 import { hoyColombia, manana } from '../lib/plan'
 
 const ENDPOINTS = [
-  ['GET', '/forecast?date=', 'Predicción por plato para una fecha (acepta lluvia, festivo y quincena para simular)'],
-  ['GET', '/recommendations?date=', 'Plan del día: compras, preparación, sobrantes y hasta 5 acciones'],
-  ['POST', '/chat', 'Pregunta libre al copiloto'],
-  ['GET / PUT', '/inventory', 'Consultar y actualizar el inventario'],
+  ['GET', '/forecast', 'Porciones por plato para una fecha; acepta lluvia, festivo y quincena para simular'],
+  ['GET', '/recommendations', 'Plan del día: compras, preparación, sobrantes y hasta 5 acciones'],
+  ['POST', '/chat', 'Pregunta libre al copiloto; propone cambios que tú confirmas'],
+  ['GET · PUT', '/inventory', 'Consultar el inventario y actualizar existencias y costos'],
+  ['POST', '/inventory', 'Agregar un ingrediente: nombre, unidad, costo, existencias'],
   ['GET', '/dishes', 'Platos y recetas (gramos por porción)'],
   ['POST', '/dishes', 'Crear un plato: nombre, precio, ingredientes con gramos por porción y venta diaria estimada'],
   ['POST', '/sales', 'Registrar las ventas del día (desde tu caja o facturación): PreB aprende de ellas'],
@@ -18,7 +19,10 @@ const PLANES = [
   { id: 'Pro', precio: 'por definir', items: ['50.000 solicitudes al mes', '50 solicitudes por segundo', 'Chat con el copiloto'] },
 ]
 
+const EJEMPLOS = ['Plan del día', 'Ventas', 'Nuevo plato', 'JavaScript', 'Python'] as const
+
 export default function Desarrolladores() {
+  const [ejemplo, setEjemplo] = useState<(typeof EJEMPLOS)[number]>('Plan del día')
   const [ver, setVer] = useState(false)
   const [copiado, setCopiado] = useState(false)
   const copiar = () => {
@@ -70,7 +74,7 @@ for accion in r.json()["acciones"]:
           <table className="apilada">
             <tbody>
               {ENDPOINTS.map(([m, r, d]) => (
-                <tr key={m + r}><td><span className="chip">{m}</span></td><td><code>{r}</code></td><td className="peq suave">{d}</td></tr>
+                <tr key={m + r}><td><span className="chip">{m}</span></td><td><code className="ruta">{r}</code></td><td className="peq suave">{d}</td></tr>
               ))}
             </tbody>
           </table>
@@ -91,17 +95,15 @@ for accion in r.json()["acciones"]:
       </div>
 
       <section className="tarjeta mt seccion-ejemplos">
-        <h2>Ejemplos</h2>
-        <h3>curl</h3>
-        <pre className="codigo" tabIndex={0}><code>{curl}</code></pre>
-        <h3>Registrar ventas</h3>
-        <pre className="codigo" tabIndex={0}><code>{ventas}</code></pre>
-        <h3>Crear un plato</h3>
-        <pre className="codigo" tabIndex={0}><code>{plato}</code></pre>
-        <h3>JavaScript</h3>
-        <pre className="codigo" tabIndex={0}><code>{js}</code></pre>
-        <h3>Python</h3>
-        <pre className="codigo" tabIndex={0}><code>{py}</code></pre>
+        <div className="fila" style={{ justifyContent: 'space-between' }}>
+          <h2>Ejemplos</h2>
+          <div className="segmentado" role="tablist" aria-label="Ejemplo">
+            {EJEMPLOS.map((e) => (
+              <button key={e} role="tab" aria-selected={ejemplo === e} className={ejemplo === e ? 'activo' : ''} onClick={() => setEjemplo(e)}>{e}</button>
+            ))}
+          </div>
+        </div>
+        <pre className="codigo mt" tabIndex={0} role="tabpanel" aria-label={ejemplo}><code>{{ 'Plan del día': curl, Ventas: ventas, 'Nuevo plato': plato, JavaScript: js, Python: py }[ejemplo]}</code></pre>
       </section>
     </>
   )
